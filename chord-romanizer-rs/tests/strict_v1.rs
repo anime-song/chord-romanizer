@@ -1861,3 +1861,47 @@ fn degree_in_a_temporary_key_does_not_follow_the_written_name() {
         );
     }
 }
+
+#[test]
+fn a_chord_is_spelled_as_the_chord_it_leads_to_names_it() {
+    // A repeated chord took no preference from the repetition that resolves:
+    // in G, Bbdim7 then Bbdim7/E before B7 was Bbdim7, A#dim7/E.
+    let romanizer = Romanizer::new("G").unwrap();
+    let progression = [
+        item("B"),
+        item("Bbdim7"),
+        item("Bbdim7/E"),
+        item("B7"),
+        item("Em"),
+    ];
+    let display = romanizer.display_progression(&progression);
+    assert_eq!(display[1].theoretical_symbol, "A#dim7");
+    assert_eq!(display[2].theoretical_symbol, "A#dim7/E");
+
+    // A V, and a ii with its dominant, are named from their target, not from
+    // the target's letter leaning sharp or flat: D7 before G in E is bVII7,
+    // not C##7, #VI7.
+    let romanizer = Romanizer::new("E").unwrap();
+    let display = romanizer.display_progression(&[item("E"), item("D7"), item("G")]);
+    assert_eq!(display[1].theoretical_symbol, "D7");
+    assert_eq!(display[1].global_label, "bVII7");
+
+    // The ii of a tritone substitute stays on its fifth (Gbm7 Cb7 Bb in F)...
+    let romanizer = Romanizer::new("F").unwrap();
+    let progression = [item("C"), item("F#m7"), item("B7"), item("Bb")];
+    let display = romanizer.display_progression(&progression);
+    assert_eq!(display[1].theoretical_symbol, "Gbm7");
+    assert_eq!(display[2].theoretical_symbol, "Cb7");
+
+    // ...and the ii of the target before a subV on the subV's letter: Fbm7
+    // Eb7 Ebb in Db, not Em7.  A ii-V of a diatonic target takes the
+    // target's name: Dm7 G7 C in Db, not Ebbm7.
+    let romanizer = Romanizer::new("Db").unwrap();
+    let progression = [item("Db"), item("F7"), item("Em7"), item("Eb7"), item("D")];
+    let display = romanizer.display_progression(&progression);
+    assert_eq!(display[2].theoretical_symbol, "Fbm7");
+    let progression = [item("Db"), item("A7"), item("Dm7"), item("G7"), item("C")];
+    let display = romanizer.display_progression(&progression);
+    assert_eq!(display[2].theoretical_symbol, "Dm7");
+    assert_eq!(display[3].theoretical_symbol, "G7");
+}

@@ -159,10 +159,13 @@ pub(crate) fn analyze_global_context(
     // Phase 4: derive a display-spelling preference. This affects whether a
     // chromatic pitch is rendered as, for example, #IV or bV; it never changes
     // the pitch class or removes alternate spellings.
-    let hints = (0..nodes.len())
-        .map(|index| {
+    // Worked out from the last chord back: a chord repeated before it moves on
+    // takes the preference of the repetition that does move on.
+    let mut hints = vec![ContextHint::default(); nodes.len()];
+    for index in (0..nodes.len()).rev() {
+        hints[index] = {
             let Some(node) = nodes[index].clone() else {
-                return ContextHint::default();
+                continue;
             };
             let mut prefer_sharps = None;
 
@@ -191,8 +194,72 @@ pub(crate) fn analyze_global_context(
                 None
             };
             if let Some(target) = target {
-                if let Some(preference) = target_accidental_preference(target.effective_root) {
+                // Spelled as the ii or V of the target's own name: D7 before G
+                // in E is the V of G, bVII7, not #VI7 (C##7) for G's letter
+                // leaning sharp.  Only a degree on the scale (no accidental)
+                // falls back to the target's leaning.
+                let wanted = if node.is_ii_v_start {
+                    // the dominant named from the target: a V a fifth above
+                    // it, a subV a semitone above it; the ii from its
+                    // dominant: a fifth above it (Gbm7 Cb7 Bb in F, not
+                    // F#m7), or on its letter a semitone above a subV (Fbm7
+                    // Eb7 Ebb in Db, not Em7)
+                    let dominant = next_chord[index].and_then(|dominant| nodes[dominant].as_ref());
+                    dominant.and_then(|dominant| {
+                        // only a dominant that goes to the target: any other
+                        // keeps the target's leaning below
+                        let letters_up =
+                            match semitone_distance(dominant.effective_root, target.effective_root)
+                            {
+                                7 => 4,
+                                1 => 1,
+                                _ => return None,
+                            };
+                        let ii_letters_up =
+                            match semitone_distance(dominant.effective_root, node.effective_root) {
+                                5 => 4,
+                                11 => 0,
+                                _ => return None,
+                            };
+                        let dominant = spell_pitch_class(
+                            target.effective_root.letter.shift(letters_up),
+                            dominant.effective_root.pitch_class(),
+                        );
+                        Some(spell_pitch_class(
+                            dominant.letter.shift(ii_letters_up),
+                            node.effective_root.pitch_class(),
+                        ))
+                    })
+                } else {
+                    Some(spell_pitch_class(
+                        target.effective_root.letter.shift(4),
+                        node.effective_root.pitch_class(),
+                    ))
+                };
+                let preference = match wanted.map(|wanted| degree_from_spelling(wanted, node.tonic))
+                {
+                    Some(degree) if degree.accidental > 0 => Some(true),
+                    Some(degree) if degree.accidental < 0 => Some(false),
+                    _ => target_accidental_preference(target.effective_root),
+                };
+                if let Some(preference) = preference {
                     prefer_sharps = Some(preference);
+                }
+            }
+
+            // The same chord again, over the same or another bass (Bbdim7 then
+            // A#dim7/E before B, Eb°/Gb then D#° before Em): nothing here
+            // decides its spelling, and the one that moves on does.  Without
+            // this the first was spelled flat by default and the second by its
+            // resolution, one chord under two names.
+            if prefer_sharps.is_none() {
+                if let Some(next_index) = next_chord[index] {
+                    if nodes[next_index]
+                        .as_ref()
+                        .is_some_and(|next| same_chord_over_any_bass(&node, next))
+                    {
+                        prefer_sharps = hints[next_index].prefer_sharps;
+                    }
                 }
             }
 
@@ -205,10 +272,12 @@ pub(crate) fn analyze_global_context(
                     &nodes,
                     &next_chord,
                 )
-                .or_else(|| effective_chord(next_chord[index]?, items, &nodes)),
+                .or_else(|| {
+                    next_chord[index].and_then(|next| effective_chord(next, items, &nodes))
+                }),
             }
-        })
-        .collect();
+        };
+    }
 
     ContextAnalysis {
         hints,
@@ -259,6 +328,14 @@ fn build_neighbors(
         }
     }
     (previous, next)
+}
+
+/// The same root, quality and seventh: one chord, whatever its bass.
+fn same_chord_over_any_bass(current: &AnalysisNode, next: &AnalysisNode) -> bool {
+    current.effective_root.pitch_class() == next.effective_root.pitch_class()
+        && current.quality == next.quality
+        && current.seventh == next.seventh
+        && current.tonic.pitch_class() == next.tonic.pitch_class()
 }
 
 fn item_tonic(item: &ProgressionItem, default_tonic: SpelledNote) -> SpelledNote {
