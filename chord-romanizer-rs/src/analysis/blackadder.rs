@@ -26,7 +26,7 @@ use crate::analysis::{
 use crate::domain::{NoteLetter, ParsedChord, PitchClass, QualityClass, SpelledNote};
 use crate::profile::BehaviorProfile;
 use crate::speller::{
-    degree_from_spelling, name_of_pitch_class, semitone_distance, spell_pitch_class,
+    degree_in_key, name_of_pitch_class, semitone_distance, spell_pitch_class,
     target_accidental_preference,
 };
 use crate::structure;
@@ -1045,7 +1045,7 @@ fn tonal_perspective(
     TonalPerspective {
         global_tonic,
         local_tonic,
-        local_tonic_degree: degree_from_spelling(local_tonic, global_tonic),
+        local_tonic_degree: degree_in_key(local_tonic, global_tonic),
         scope: if local_tonic.pitch_class() == global_tonic.pitch_class() {
             TonalScope::Global
         } else {

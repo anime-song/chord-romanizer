@@ -19,7 +19,8 @@ use crate::domain::{
 use crate::interpreter::{ChordInterpreter, FunctionalRole, HybridCandidate, HybridKind};
 use crate::profile::{BehaviorProfile, KeyBoundaryPolicy, NoChordPolicy};
 use crate::speller::{
-    degree_from_spelling, semitone_distance, spell_pitch_class, target_accidental_preference,
+    degree_from_spelling, degree_in_key, semitone_distance, spell_pitch_class,
+    target_accidental_preference,
 };
 use crate::structure;
 
@@ -491,7 +492,7 @@ fn detect_ii_v_and_resolutions(
                 // both bIII°7 notation and its vii°7/V meaning.
                 Degree::new(0, RomanDegree::Vii)
             } else {
-                degree_from_spelling(current.effective_root, next.effective_root)
+                degree_in_key(current.effective_root, next.effective_root)
             });
             dominant.perspective = Some(perspective.clone());
             match relation {
@@ -640,10 +641,8 @@ fn detect_ii_v_and_resolutions(
         if tritone_substitute_related_two {
             predominant.add_family(InterpretationFamily::TritoneSubstituteRelatedTwo);
         }
-        predominant.local_degree = Some(degree_from_spelling(
-            first.effective_root,
-            perspective.local_tonic,
-        ));
+        predominant.local_degree =
+            Some(degree_in_key(first.effective_root, perspective.local_tonic));
         predominant.perspective = Some(perspective.clone());
         if let Some(first) = nodes[first_index].as_mut() {
             first.is_ii_v_start = true;
@@ -719,13 +718,13 @@ fn detect_secondary_dominant_deceptive(
         let mut dominant_classification = HarmonicClassification::with_role(HarmonicRole::Dominant);
         dominant_classification.dominant_relation = Some(DominantRelation::FifthRelated);
         dominant_classification.local_degree =
-            Some(degree_from_spelling(dominant.effective_root, local_tonic));
+            Some(degree_in_key(dominant.effective_root, local_tonic));
         dominant_classification.add_family(InterpretationFamily::SecondaryDominantDeceptive);
         dominant_classification.perspective = Some(perspective.clone());
 
         let mut target_classification = HarmonicClassification::with_role(HarmonicRole::Tonic);
         target_classification.local_degree =
-            Some(degree_from_spelling(target.effective_root, local_tonic));
+            Some(degree_in_key(target.effective_root, local_tonic));
         target_classification.add_family(InterpretationFamily::SecondaryDominantDeceptive);
         target_classification.perspective = Some(perspective);
 
@@ -849,14 +848,13 @@ fn detect_alternate_key_sequences(
         let perspective = tonal_perspective(first.tonic, local_tonic, mode);
 
         let mut first_classification = HarmonicClassification::with_role(first_role);
-        first_classification.local_degree =
-            Some(degree_from_spelling(first.effective_root, local_tonic));
+        first_classification.local_degree = Some(degree_in_key(first.effective_root, local_tonic));
         first_classification.add_family(InterpretationFamily::AlternateKeySequence);
         first_classification.perspective = Some(perspective.clone());
 
         let mut second_classification = HarmonicClassification::with_role(second_role);
         second_classification.local_degree =
-            Some(degree_from_spelling(second.effective_root, local_tonic));
+            Some(degree_in_key(second.effective_root, local_tonic));
         second_classification.add_family(InterpretationFamily::AlternateKeySequence);
         second_classification.perspective = Some(perspective);
         if second_role == HarmonicRole::Dominant {
@@ -947,7 +945,7 @@ fn tonal_perspective(
     TonalPerspective {
         global_tonic,
         local_tonic,
-        local_tonic_degree: degree_from_spelling(local_tonic, global_tonic),
+        local_tonic_degree: degree_in_key(local_tonic, global_tonic),
         scope: if local_tonic.pitch_class() == global_tonic.pitch_class() {
             TonalScope::Global
         } else {

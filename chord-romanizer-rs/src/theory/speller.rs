@@ -121,6 +121,22 @@ pub fn degree_from_spelling(note: SpelledNote, tonic: SpelledNote) -> Degree {
     )
 }
 
+/// The degree of a note in a key: a note of the key's major scale is that
+/// plain degree however it is written (F in C# major is its iii, as E#), any
+/// other note the degree its spelling gives.  A degree inside a temporary key
+/// is read with this: the written name of a chord comes from the caller or
+/// from the global key, and gave `biv7/V` for the iii of V.
+pub fn degree_in_key(note: SpelledNote, tonic: SpelledNote) -> Degree {
+    let distance = semitone_distance(note, tonic);
+    match MAJOR_SCALE_STEPS.iter().position(|&step| step == distance) {
+        Some(index) => Degree::new(
+            0,
+            RomanDegree::from_index(index).expect("major scale always has seven degrees"),
+        ),
+        None => degree_from_spelling(note, tonic),
+    }
+}
+
 pub fn spell_degree_note(degree: Degree, tonic: SpelledNote) -> SpelledNote {
     // Reverse of `degree_from_spelling`: first choose the required diatonic
     // letter, then add enough accidentals to reach the desired pitch class.

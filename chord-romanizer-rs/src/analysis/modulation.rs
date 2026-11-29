@@ -26,7 +26,7 @@ use crate::domain::{
     Degree, ParsedChord, ParsedSymbol, ProgressionItem, QualityClass, SeventhQuality,
 };
 use crate::profile::NoChordPolicy;
-use crate::speller::{degree_from_spelling, semitone_distance};
+use crate::speller::{degree_from_spelling, degree_in_key, semitone_distance};
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 /// The harmonic device which connects the old and new key regions.
@@ -748,7 +748,7 @@ fn apply_modulation_span(
                 .get(event_index)
                 .and_then(ProgressionItem::chord)
             {
-                selection.local_degree = Some(degree_from_spelling(chord.root, span.to_key.tonic));
+                selection.local_degree = Some(degree_in_key(chord.root, span.to_key.tonic));
                 selection.role = infer_role(chord, span.to_key);
             }
         }

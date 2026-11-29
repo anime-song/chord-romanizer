@@ -1843,3 +1843,21 @@ fn augmented_triad_over_bass_names_its_dominant_root_in_the_key() {
     assert_eq!(display[1].global_label, "II7(9,#11)/#IV");
     assert_eq!(display[1].function_label.as_deref(), Some("V/V"));
 }
+
+#[test]
+fn degree_in_a_temporary_key_does_not_follow_the_written_name() {
+    // D#m7-Fm7 in F# is ii-iii of C#, the V.  Written F (the pitch class
+    // alone), the iii of C# was read from its letter as biv7/V, although the
+    // chord itself is spelled E#m7.
+    let romanizer = Romanizer::new("F#").unwrap();
+    for written in [["F#", "D#m7", "Fm7", "A#m"], ["F#", "D#m7", "E#m7", "A#m"]] {
+        let progression: Vec<_> = written.iter().map(|symbol| item(symbol)).collect();
+        let display = romanizer.display_progression(&progression);
+        assert_eq!(display[2].theoretical_symbol, "E#m7", "{written:?}");
+        assert_eq!(
+            display[2].function_label.as_deref(),
+            Some("iii7/V"),
+            "{written:?}"
+        );
+    }
+}

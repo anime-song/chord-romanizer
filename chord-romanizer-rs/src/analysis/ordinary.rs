@@ -16,7 +16,7 @@ use crate::analysis::{
     InterpretationFamily, TonalMode, TonalPerspective, TonalScope,
 };
 use crate::domain::{QualityClass, SeventhQuality, SpelledNote};
-use crate::speller::{degree_from_spelling, semitone_distance, spell_pitch_class};
+use crate::speller::{degree_from_spelling, degree_in_key, semitone_distance, spell_pitch_class};
 
 /// Minimal, spelling-preserving information needed by the generic rules.
 /// Keeping this independent of `context::AnalysisNode` prevents the reusable
@@ -108,7 +108,7 @@ fn add_rootless_dominant_readings(
             current,
             HarmonicRole::Dominant,
             next.root,
-            degree_from_spelling(dominant_root, next.root),
+            degree_in_key(dominant_root, next.root),
             observation_mode(next),
         );
         classification.dominant_relation = Some(DominantRelation::FifthRelated);
@@ -138,7 +138,7 @@ fn add_rootless_dominant_readings(
             current,
             HarmonicRole::Dominant,
             local_tonic,
-            degree_from_spelling(next.root, local_tonic),
+            degree_in_key(next.root, local_tonic),
             TonalMode::Unknown,
         );
         classification.dominant_relation = Some(DominantRelation::FifthRelated);
@@ -750,7 +750,7 @@ fn local_classification(
     classification.perspective = Some(TonalPerspective {
         global_tonic: observation.tonic,
         local_tonic,
-        local_tonic_degree: degree_from_spelling(local_tonic, observation.tonic),
+        local_tonic_degree: degree_in_key(local_tonic, observation.tonic),
         scope: if local_tonic.pitch_class() == observation.tonic.pitch_class() {
             TonalScope::Global
         } else {
