@@ -1826,3 +1826,20 @@ fn ii_v_follows_the_target_as_spelled_not_as_written() {
         assert_eq!(annotated[0].chord.root.to_string(), &written[0][..2]);
     }
 }
+
+#[test]
+fn augmented_triad_over_bass_names_its_dominant_root_in_the_key() {
+    // Without a semitone resolution of the bass, its name and the roots taken
+    // from it came from a sharp default: in Ab, Aaug/Eb before Ab (V of I) was
+    // read as D#7(9,b5), ##IV7, and Abaug/D before Eb (V of V) as A#7, ##I7.
+    let romanizer = Romanizer::new("Ab").unwrap();
+    let progression = [item("Bbm7"), item("Aaug/Eb"), item("Ab")];
+    let display = romanizer.display_progression(&progression);
+    assert_eq!(display[1].global_label, "V7(9,#11)");
+    assert_eq!(display[1].function_label.as_deref(), Some("V/I"));
+
+    let progression = [item("Ebm7"), item("Abaug/D"), item("DbM7/Eb")];
+    let display = romanizer.display_progression(&progression);
+    assert_eq!(display[1].global_label, "II7(9,#11)/#IV");
+    assert_eq!(display[1].function_label.as_deref(), Some("V/V"));
+}

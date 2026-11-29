@@ -187,7 +187,13 @@ pub(crate) fn analyze_blackadder(
     }
 
     let bass_preference = bass_preference_from_resolution(bass, context.next_chord);
-    let canonical_bass = name_of_pitch_class(bass.pitch_class(), bass_preference);
+    // Without a semitone resolution to decide it, the bass and the roots
+    // derived from it are named as the key names its notes: Eb in Ab, not the
+    // D# of a sharp default, whose degree there is ##IV (Aaug/Eb, V of Ab,
+    // read as D#7(9,b5)); Bb, the V/V of Ab, over Abaug/D, not A# (##I).
+    let spelling_preference =
+        bass_preference.or_else(|| context.tonic.and_then(target_accidental_preference));
+    let canonical_bass = name_of_pitch_class(bass.pitch_class(), spelling_preference);
     // The written augmented root is evidence, not a separate interpretation:
     // all three rotations have the same pitch classes.  Use the member a
     // tritone above the bass as the deterministic public shape.  Key spelling
@@ -572,10 +578,12 @@ pub(crate) fn analyze_blackadder(
     // Blackadder analyses.  It is generated only when its inferred root really
     // resolves to the following tonic-like chord.
     if let Some(next) = context.next_chord {
-        let anchor_pc = canonical_bass.pitch_class().offset(6);
-        let anchor = name_of_pitch_class(anchor_pc, bass_preference);
-        let dominant_pc = anchor_pc.offset(2);
-        let dominant = spell_pitch_class(anchor.letter.shift(1), dominant_pc);
+        // The root a major third below the bass, named as the V of the chord
+        // it resolves to (Bb over Abaug/D before Eb): naming it from the
+        // bass's preference took the bass's upward resolution (D to Eb) for
+        // its own and wrote A#.
+        let dominant_pc = canonical_bass.pitch_class().offset(8);
+        let dominant = spell_pitch_class(next.root.letter.shift(4), dominant_pc);
         let distance = semitone_distance(next.root, dominant);
         let target_supports_dominant_motion =
             structure::is_tonic_for(next, behavior) || structure::is_dominant_for(next, behavior);
