@@ -1905,3 +1905,34 @@ fn a_chord_is_spelled_as_the_chord_it_leads_to_names_it() {
     assert_eq!(display[2].theoretical_symbol, "Dm7");
     assert_eq!(display[3].theoretical_symbol, "G7");
 }
+
+#[test]
+fn minor_chord_on_the_tritone_rising_a_semitone_stays_sharp() {
+    // Rising a semitone took a non-diminished chord to the flat side, the
+    // borrowed degree of Eb E7 or Abm7 Am7 in C; a minor chord on the
+    // tritone has none, and EM7 F#m7 Gm7 E/G# Am7 in C read Gbm7, bv7.
+    let romanizer = Romanizer::new("C").unwrap();
+    let progression = [
+        item("F#m7b5"),
+        item("B7"),
+        item("EM7"),
+        item("F#m7"),
+        item("Gm7"),
+        item("Eadd9/G#"),
+        item("Am7"),
+    ];
+    let display = romanizer.display_progression(&progression);
+    assert_eq!(display[3].theoretical_symbol, "F#m7");
+    assert_eq!(display[3].global_label, "#iv7");
+
+    // the borrowed degrees, and a tritone minor falling to IV, stay flat
+    for (written, spelled) in [
+        (["C", "Ebm7", "Em7"], "Ebm7"),
+        (["C", "Abm7", "Am7"], "Abm7"),
+        (["C", "F#m7", "F"], "Gbm7"),
+    ] {
+        let progression: Vec<_> = written.iter().map(|symbol| item(symbol)).collect();
+        let display = romanizer.display_progression(&progression);
+        assert_eq!(display[1].theoretical_symbol, spelled, "{written:?}");
+    }
+}

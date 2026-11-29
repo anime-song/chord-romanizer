@@ -171,7 +171,15 @@ pub(crate) fn analyze_global_context(
 
             if let Some(next) = next_node(index, &nodes, &next_chord) {
                 match semitone_distance(next.effective_root, node.effective_root) {
-                    1 => prefer_sharps = Some(node.is_diminished),
+                    // Rising a semitone, a diminished chord leads up as a
+                    // sharp (C#dim7 Dm7), another is the flat of a borrowed
+                    // degree (Eb E7, Abm7 Am7 in C).  A minor chord on the
+                    // tritone has no such degree: F#m7 Gm7 in C is #iv7, the
+                    // ii of III, not Gbm7.
+                    1 if node.is_diminished => prefer_sharps = Some(true),
+                    1 if node.is_minor
+                        && semitone_distance(node.effective_root, node.tonic) == 6 => {}
+                    1 => prefer_sharps = Some(false),
                     11 => prefer_sharps = Some(false),
                     _ => {}
                 }
