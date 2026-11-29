@@ -231,6 +231,33 @@ impl Romanizer {
     /// This is the preferred entry point for editors, audio timelines, and
     /// other consumers that must retain rests and section boundaries.
     pub fn annotate_events(&self, progression: &[ProgressionItem]) -> Vec<AnnotatedEvent> {
+        let mut events = self.annotate_events_once(progression);
+        if self.options.behavior != BehaviorProfile::StrictV1 {
+            return events;
+        }
+        // The written spelling of the input must not decide the analysis: a
+        // cadence target's spelling sets the accidental preference of the
+        // chords leading to it, and a temporary key is named after it. Input
+        // spelled by pitch class alone (A#m7 D#7 G#M7 in C) gave the target its
+        // own spelling (AbM7, bVI) but kept the ii-V on the input's sharps
+        // (A#m7 D#7 as ii-V of #V). Read the progression again as this
+        // analysis spells it, until the spelling no longer changes.
+        let mut respelled: Option<Vec<ProgressionItem>> = None;
+        for _ in 0..SETTLE_PASSES {
+            let current = respelled.as_deref().unwrap_or(progression);
+            let Some(next) = respell_as_analyzed(current, &events) else {
+                break;
+            };
+            events = self.annotate_events_once(&next);
+            respelled = Some(next);
+        }
+        if respelled.is_some() {
+            restore_written_input(&mut events, progression);
+        }
+        events
+    }
+
+    fn annotate_events_once(&self, progression: &[ProgressionItem]) -> Vec<AnnotatedEvent> {
         // Context is computed once for the complete sequence. Per-chord output
         // below reads from this shared result rather than independently
         // reinterpreting neighbors.
@@ -826,6 +853,76 @@ impl Romanizer {
             }
         }
         roman_root
+    }
+}
+
+/// Readings of a progression respelled as the previous reading spelled it
+/// (`Romanizer::annotate_events`). Each pass can settle one more link of a
+/// chain of targets (a ii-V to a chord that is itself the V of the next).
+const SETTLE_PASSES: usize = 3;
+
+/// The written root of a theoretical symbol (`Ab` of `AbM7/C`).
+fn written_root(symbol: &str) -> Option<SpelledNote> {
+    let (root_text, _) = split_note_and_suffix(symbol)?;
+    SpelledNote::parse(root_text).ok()
+}
+
+/// The progression with the root of each cadence target written as `events`
+/// spell it (pitch class unchanged), or None when every one is already written
+/// that way.  Only targets: elsewhere the written spelling is evidence of its
+/// own (`Caug/F#` and `Caug/Gb` are different voice leadings), and a target's
+/// spelling is what the chords leading to it and its temporary key follow.
+fn respell_as_analyzed(
+    progression: &[ProgressionItem],
+    events: &[AnnotatedEvent],
+) -> Option<Vec<ProgressionItem>> {
+    if progression.len() != events.len() {
+        return None;
+    }
+    let mut changed = false;
+    let items = progression
+        .iter()
+        .zip(events)
+        .map(|(item, event)| {
+            let (ParsedSymbol::Chord(chord), AnnotatedEvent::Chord(result)) = (&item.symbol, event)
+            else {
+                return item.clone();
+            };
+            // A deceptive target is not where the cadence leads: it keeps the
+            // spelling it was written with.
+            if !result.is_resolution_target
+                || result.resolution_type == Some(ResolutionType::Deceptive)
+            {
+                return item.clone();
+            }
+            let Some(root) = written_root(&result.theoretical_symbol) else {
+                return item.clone();
+            };
+            if root == chord.root || root.pitch_class() != chord.root.pitch_class() {
+                return item.clone();
+            }
+            let mut respelled = chord.clone();
+            respelled.root = root;
+            changed = true;
+            ProgressionItem {
+                symbol: ParsedSymbol::Chord(respelled),
+                tonic: item.tonic,
+            }
+        })
+        .collect();
+    changed.then_some(items)
+}
+
+/// Put the caller's parsed chords back into results read from a respelled
+/// progression: `RomanizedChord::chord` is the input as given.
+fn restore_written_input(events: &mut [AnnotatedEvent], progression: &[ProgressionItem]) {
+    if events.len() != progression.len() {
+        return;
+    }
+    for (event, item) in events.iter_mut().zip(progression) {
+        if let (AnnotatedEvent::Chord(result), ParsedSymbol::Chord(chord)) = (event, &item.symbol) {
+            result.chord = chord.clone();
+        }
     }
 }
 

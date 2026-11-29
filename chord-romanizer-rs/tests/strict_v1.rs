@@ -1760,3 +1760,41 @@ fn triad_over_its_ninth_bass_is_spelled_from_the_sus_chord() {
     let result = romanizer.annotate_progression(&[item("E"), item("Bb/C"), item("F")]);
     assert_eq!(result[1].theoretical_symbol, "Bb/C");
 }
+
+#[test]
+fn ii_v_follows_the_target_as_spelled_not_as_written() {
+    // Pitch classes written with sharps (A#m7 D#7 G#M7 in C) gave the target
+    // its own spelling, AbM7 (bVI), but kept the ii-V on the written sharps:
+    // A#m7 D#7 as the ii-V of #V.  Written either way, it is one progression.
+    let romanizer = Romanizer::new("C").unwrap();
+    for written in [
+        ["A#m7", "A#m7/D#", "G#M7", "A#m7", "D#7", "G#M7"],
+        ["Bbm7", "Bbm7/Eb", "AbM7", "Bbm7", "Eb7", "AbM7"],
+    ] {
+        let progression: Vec<_> = written.iter().map(|symbol| item(symbol)).collect();
+        let display = romanizer.display_progression(&progression);
+        let symbols: Vec<_> = display
+            .iter()
+            .map(|d| d.theoretical_symbol.as_str())
+            .collect();
+        assert_eq!(
+            symbols,
+            ["Bbm7", "Bbm7/Eb", "AbM7", "Bbm7", "Eb7", "AbM7"],
+            "{written:?}"
+        );
+        assert_eq!(
+            display[4].function_label.as_deref(),
+            Some("V/bVI"),
+            "{written:?}"
+        );
+        assert_eq!(
+            display[5].function_label.as_deref(),
+            Some("I/bVI"),
+            "{written:?}"
+        );
+        // the result still carries the chords as they were written
+        let annotated = romanizer.annotate_progression(&progression);
+        assert_eq!(annotated[0].chord.original_symbol, written[0]);
+        assert_eq!(annotated[0].chord.root.to_string(), &written[0][..2]);
+    }
+}
