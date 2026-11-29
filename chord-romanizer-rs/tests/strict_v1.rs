@@ -1432,10 +1432,11 @@ fn secondary_dominant_deceptive_resolution_keeps_its_implied_local_key() {
 
 #[test]
 fn alternate_key_pair_is_a_real_k_best_tonal_state() {
-    // The global labels remain bVIIM7-VIm7 in C, while the selected semantic
-    // path may hear the pair as IVM7-IIIm7 in temporary F.
+    // The global labels remain bVM7-ivm7 in E, while the selected semantic
+    // path may hear the pair as IVM7-IIIm7 in temporary F.  (In C the same
+    // pair is bVII-vi, a borrowed chord falling back into the key.)
     let progression = [item("BbM7"), item("Am7")];
-    let best = Romanizer::new("C")
+    let best = Romanizer::new("E")
         .unwrap()
         .analyze_top_k_interpretations(&progression, 1);
 
@@ -1455,6 +1456,33 @@ fn alternate_key_pair_is_a_real_k_best_tonal_state() {
             evidence.rule_id == "builtin.progression.continue_local_tonal_state"
         })
     );
+}
+
+#[test]
+fn borrowed_chord_falling_to_a_minor_chord_of_the_key_stays_in_the_key() {
+    // Bb-Am and Eb-Dm in C are bVII-vi and bIII-ii: a borrowed chord falling
+    // back into the key.  Hearing them as IV-iii of F and of Bb gave the
+    // minor chord a temporary key (iii7/IV, and biv7/#VI when Eb was written
+    // D#) that nothing around it supports.
+    let romanizer = Romanizer::new("C").unwrap();
+    for pair in [
+        ["BbM7", "Am7"],
+        ["EbM7", "Dm7"],
+        ["A#M7", "Am7"],
+        ["D#", "Dm"],
+    ] {
+        let progression: Vec<_> = pair.iter().map(|symbol| item(symbol)).collect();
+        let display = romanizer.display_progression(&progression);
+        assert_eq!(display[1].local_label, None, "{pair:?}");
+        assert!(
+            display[1]
+                .function_label
+                .as_deref()
+                .is_none_or(|label| !label.contains('/')),
+            "{pair:?}: {:?}",
+            display[1].function_label
+        );
+    }
 }
 
 #[test]

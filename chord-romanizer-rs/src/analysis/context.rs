@@ -777,8 +777,12 @@ fn detect_alternate_key_sequences(
             && !first.is_dominant
             && second.quality == QualityClass::Minor
             && root_motion == 11
+            // A minor chord of the caller's own key needs no other key:
+            // Eb-Dm and Bb-Am in C are bIII-ii and bVII-vi, a borrowed chord
+            // falling back into the key, not IV-iii of Bb and of F.
+            && !is_diatonic_minor_of_global_key(&second)
         {
-            // BbM7-Am7 in global C is IV-iii in temporary F.
+            // AbM7-Gm7 in global C is IV-iii in temporary Eb.
             Some((
                 spell_pitch_class(
                     first.effective_root.letter.shift(4),
@@ -881,6 +885,19 @@ fn detect_alternate_key_sequences(
                 ),
             );
         }
+    }
+}
+
+/// A minor triad on a degree of the caller's key: ii, iii or vi in major, i, iv
+/// or v in minor.
+fn is_diatonic_minor_of_global_key(node: &AnalysisNode) -> bool {
+    if node.quality != QualityClass::Minor {
+        return false;
+    }
+    let degree = semitone_distance(node.effective_root, node.tonic);
+    match node.global_mode {
+        TonalMode::Minor => matches!(degree, 0 | 5 | 7),
+        _ => matches!(degree, 2 | 4 | 9),
     }
 }
 

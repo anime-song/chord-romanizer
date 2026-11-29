@@ -335,7 +335,8 @@ def test_tonal_state_and_quality_families_cross_native_boundary():
     annotated = romanizer.annotate_progression(["E7", "FM7"])
     assert annotated[1].resolution_type == "deceptive"
 
-    alternate = romanizer.analyze_top_k_interpretations(
+    # In C the same pair is bVII-vi, a borrowed chord falling back into the key.
+    alternate = Romanizer.strict("E").analyze_top_k_interpretations(
         ["BbM7", "Am7"], k=1
     )[0]
     assert all(
