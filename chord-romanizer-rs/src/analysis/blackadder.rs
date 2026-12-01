@@ -27,7 +27,7 @@ use crate::domain::{NoteLetter, ParsedChord, PitchClass, QualityClass, SpelledNo
 use crate::profile::BehaviorProfile;
 use crate::speller::{
     degree_in_key, diatonic_or_borrowed_note, name_of_pitch_class, semitone_distance,
-    spell_pitch_class, target_accidental_preference,
+    spell_chord_tone, spell_pitch_class, target_accidental_preference,
 };
 use crate::structure;
 
@@ -211,9 +211,28 @@ pub(crate) fn analyze_blackadder(
     // The aug7-in-third-inversion identity is more specific: its root must be
     // the member a major second above the bass.  Keep that theoretical root
     // separate from the canonical augmented-triad display orientation.
-    let augmented_seventh_root = spell_pitch_class(
-        canonical_bass.letter.shift(1),
-        canonical_bass.pitch_class().offset(2),
+    // Where it resolves a fourth up, it is named as the V of that chord.
+    let augmented_seventh_target = context
+        .next_chord
+        .filter(|next| {
+            semitone_distance(next.root, canonical_bass) == 7
+                && (structure::is_tonic_for(next, behavior)
+                    || structure::is_dominant_for(next, behavior))
+        })
+        .map(|next| next.root);
+    let augmented_seventh_root = augmented_seventh_target.map_or_else(
+        || {
+            spell_pitch_class(
+                canonical_bass.letter.shift(1),
+                canonical_bass.pitch_class().offset(2),
+            )
+        },
+        |target| {
+            spell_pitch_class(
+                target.letter.shift(4),
+                canonical_bass.pitch_class().offset(2),
+            )
+        },
     );
     let root_override = (chord.root != canonical_upper_root).then_some(canonical_upper_root);
     // The public label uses the contextually respelled bass. Classify the
@@ -362,21 +381,35 @@ pub(crate) fn analyze_blackadder(
     // 5. For every Blackadder set, the note a major second over the bass can
     // be the root of aug7 and the bass can be its seventh.  Because this is a
     // mathematical identity rather than contextual evidence, its base score
-    // is deliberately neutral.
+    // is deliberately neutral; its resolution a fourth up (D+7/C to G) is
+    // evidence on the lattice edge, as for the other dominants.
+    let augmented_seventh_bass = augmented_seventh_target.map_or(canonical_bass, |_| {
+        spell_chord_tone(augmented_seventh_root, 10)
+    });
+    let augmented_seventh_function = augmented_seventh_target.map(|target| {
+        if context
+            .tonic
+            .is_some_and(|tonic| tonic.pitch_class() == target.pitch_class())
+        {
+            BlackadderFunction::Dominant
+        } else {
+            BlackadderFunction::SecondaryDominant
+        }
+    });
     readings.push(scored(
         interpretation(
             canonical_bass,
             written_upper_root,
             canonical_upper_root,
             BlackadderStructure::AugmentedSeventhThirdInversion,
-            None,
+            augmented_seventh_function,
             None,
             Some(augmented_seventh_root),
-            None,
+            augmented_seventh_target,
             None,
             Vec::new(),
         ),
-        format!("{augmented_seventh_root}aug7/{canonical_bass}"),
+        format!("{augmented_seventh_root}aug7/{augmented_seventh_bass}"),
         root_override,
         bass_preference,
         0.0,
@@ -619,6 +652,13 @@ pub(crate) fn analyze_blackadder(
     classify_readings(&mut readings, context);
     if repeated_augmented_upper {
         for reading in &mut readings {
+            // A dominant heard in the retained triad itself is not inferred
+            // from the bass.
+            if reading.interpretation.structure
+                == BlackadderStructure::AugmentedSeventhThirdInversion
+            {
+                continue;
+            }
             if matches!(
                 reading.interpretation.function,
                 Some(
@@ -711,9 +751,11 @@ pub(crate) fn transition_evidence(
                 .effective_root
                 .is_some_and(|root| semitone_distance(next.root, root) == 5)
                 && (structure::is_tonic_for(next, behavior)
-                    || (interpretation.structure
-                        == BlackadderStructure::RootlessDominantThirdInBass
-                        && structure::is_dominant_for(next, behavior))) =>
+                    || (matches!(
+                        interpretation.structure,
+                        BlackadderStructure::RootlessDominantThirdInBass
+                            | BlackadderStructure::AugmentedSeventhThirdInversion
+                    ) && structure::is_dominant_for(next, behavior))) =>
         {
             (
                 "builtin.blackadder.transition.dominant",

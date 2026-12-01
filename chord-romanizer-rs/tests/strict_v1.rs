@@ -1982,6 +1982,30 @@ fn rootless_dominant_blackadder_is_named_by_its_seventh() {
 }
 
 #[test]
+fn blackadder_over_the_seventh_of_an_augmented_dominant_resolves() {
+    // The aug7 reading had no function, and these were SDm or nothing.
+    for (tonic, symbols, label, function) in [
+        ("G", ["F#aug/C", "G/B"], "Vaug7/IV", "V+/I"),
+        ("F", ["Aaug/Eb", "Bb/D"], "Iaug7/bVII", "V+/IV"),
+        ("E", ["Caug/F#", "C#m7"], "IIIaug7/II", "V+/vi"),
+        ("Eb", ["Gaug/Db", "AbM7"], "Iaug7/bVII", "V+/IV"),
+        ("D", ["F#aug/C", "G7"], "Iaug7/bVII", "V+/IV"),
+    ] {
+        let progression: Vec<_> = symbols.iter().map(|s| item(s)).collect();
+        let display = Romanizer::new(tonic)
+            .unwrap()
+            .display_progression(&progression);
+        assert_eq!(display[0].theoretical_symbol, symbols[0]);
+        assert_eq!(display[0].global_label, label, "{symbols:?}");
+        assert_eq!(
+            display[0].function_label.as_deref(),
+            Some(function),
+            "{symbols:?}"
+        );
+    }
+}
+
+#[test]
 fn blackadder_is_a_tritone_substitute_of_a_dominant_too() {
     for (tonic, symbols, function) in [
         ("C", ["Ebdim7", "Gaug/Db", "C7"], "subV/I"),

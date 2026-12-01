@@ -498,7 +498,7 @@ impl Romanizer {
         let mut root_fixed = analysis
             .blackadder
             .as_ref()
-            .and_then(rootless_dominant_seventh)
+            .and_then(|reading| dominant_upper_root(reading, tonic))
             .or(analysis.root_override)
             .or_else(|| self.sus_upper_root(chord, &analysis))
             .unwrap_or_else(|| spell_degree_note(base_degree, tonic));
@@ -850,15 +850,27 @@ impl Romanizer {
 /// chain of targets (a ii-V to a chord that is itself the V of the next).
 const SETTLE_PASSES: usize = 3;
 
-/// The written root of a Blackadder read as a rootless dominant over its third
-/// (Gaug/C# before D, A7(9,#11)/C#): that dominant's seventh.  The key-degree
-/// spelling would take the preference the dominant's own resolution gives (A to
-/// D, a sharp key) and write G as #VI, F##.
-fn rootless_dominant_seventh(reading: &BlackadderInterpretation) -> Option<SpelledNote> {
-    (reading.structure == BlackadderStructure::RootlessDominantThirdInBass)
-        .then_some(reading.effective_root)
-        .flatten()
-        .map(|dominant| spell_chord_tone(dominant, 10))
+/// The written root of a Blackadder read as a dominant of another root: that
+/// dominant's seventh where it is rootless over its third (Gaug/C# before D,
+/// A7(9,#11)/C#), its third where its seventh is in the bass (Gaug/Db before
+/// Ab, Eb+7/Db).  The key-degree spelling would take the preference the
+/// dominant's own resolution gives (A to D, a sharp key) and write G as #VI, F##.
+fn dominant_upper_root(
+    reading: &BlackadderInterpretation,
+    tonic: SpelledNote,
+) -> Option<SpelledNote> {
+    let semitones = match reading.structure {
+        BlackadderStructure::RootlessDominantThirdInBass => 10,
+        BlackadderStructure::AugmentedSeventhThirdInversion if reading.function.is_some() => 4,
+        _ => return None,
+    };
+    let tone = spell_chord_tone(reading.effective_root?, semitones);
+    // a third the key has or borrows keeps that name: Caug/F# before C#m7 in E,
+    // G#+7/F#, not B#aug
+    if semitones == 4 {
+        return diatonic_or_borrowed_note(tone, tonic).or(Some(tone));
+    }
+    Some(tone)
 }
 
 /// The written root of a theoretical symbol (`Ab` of `AbM7/C`).

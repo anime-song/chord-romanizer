@@ -212,8 +212,12 @@ fn function_label(
             Some(BlackadderFunction::TritoneSubstitute) => {
                 target.map(|target| format!("subV/{target}"))
             }
-            Some(BlackadderFunction::SecondaryDominant)
-                if reading.structure == BlackadderStructure::AugmentedTriadOverBass =>
+            Some(BlackadderFunction::Dominant | BlackadderFunction::SecondaryDominant)
+                if matches!(
+                    reading.structure,
+                    BlackadderStructure::AugmentedTriadOverBass
+                        | BlackadderStructure::AugmentedSeventhThirdInversion
+                ) =>
             {
                 target.map(|target| format!("V+/{target}"))
             }
