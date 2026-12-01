@@ -697,7 +697,8 @@ pub(crate) fn transition_evidence(
         }
         Some(BlackadderFunction::TritoneSubstitute)
             if semitone_distance(next.root, interpretation.canonical_bass) == 11
-                && structure::is_tonic_for(next, behavior) =>
+                && (structure::is_tonic_for(next, behavior)
+                    || structure::is_dominant_for(next, behavior)) =>
         {
             (
                 "builtin.blackadder.transition.tritone_substitute",
@@ -813,7 +814,10 @@ fn dominant_function_from_next(
     };
     let distance = semitone_distance(next.root, bass);
     let function = match distance {
-        11 if structure::is_tonic_for(next, behavior) => {
+        // Of a dominant too (Gaug/Db C7 FM7), as the rootless reading allows.
+        11 if structure::is_tonic_for(next, behavior)
+            || structure::is_dominant_for(next, behavior) =>
+        {
             Some(BlackadderFunction::TritoneSubstitute)
         }
         5 if structure::is_tonic_for(next, behavior) => {

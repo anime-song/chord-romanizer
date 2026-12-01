@@ -1982,6 +1982,25 @@ fn rootless_dominant_blackadder_is_named_by_its_seventh() {
 }
 
 #[test]
+fn blackadder_is_a_tritone_substitute_of_a_dominant_too() {
+    for (tonic, symbols, function) in [
+        ("C", ["Ebdim7", "Gaug/Db", "C7"], "subV/I"),
+        ("F", ["Am7b5", "Daug/Ab", "G7"], "subV/II"),
+        ("G", ["E7", "Eaug/Bb", "A7"], "subV/II"),
+    ] {
+        let progression: Vec<_> = symbols.iter().map(|s| item(s)).collect();
+        let display = Romanizer::new(tonic)
+            .unwrap()
+            .display_progression(&progression);
+        assert_eq!(
+            display[1].function_label.as_deref(),
+            Some(function),
+            "{symbols:?}"
+        );
+    }
+}
+
+#[test]
 fn blackadder_target_heard_as_sus_has_no_minor_mode() {
     // Am7/D is D9sus4, the V: subV/V, not the subV/v of its upper minor chord.
     for (tonic, symbols, function) in [
