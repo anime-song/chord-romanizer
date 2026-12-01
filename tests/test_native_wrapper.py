@@ -356,7 +356,7 @@ def test_tonal_state_and_quality_families_cross_native_boundary():
     )
 
     voice_led = romanizer.analyze_top_k_interpretations(
-        ["C", "Caug", "Caug/F#", "FM7"], k=5
+        ["C", "Caug", "Caug/F#", "B"], k=5
     )
     assert voice_led[0].selections[2].blackadder.origin == "split_voice_leading"
     assert any(

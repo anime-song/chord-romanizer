@@ -285,13 +285,13 @@ pub(crate) fn analyze_blackadder(
         let previous_establishes_tonic_upper = previous.root.pitch_class() == tonic.pitch_class()
             && canonical_upper_root.pitch_class() == tonic.pitch_class()
             && structure::is_tonic_for(previous, behavior);
+        // The augmented chord itself before the bass moves: I Iaug Iaug/#IV IV.
+        let previous_establishes_upper =
+            previous_establishes_tonic_upper || repeated_augmented_upper;
         let upper_is_augmented_dominant = semitone_distance(next.root, canonical_upper_root) == 5
             && structure::is_tonic_for(next, behavior);
         let bass_descends_to_target = semitone_distance(next.root, bass) == 11;
-        if previous_establishes_tonic_upper
-            && upper_is_augmented_dominant
-            && bass_descends_to_target
-        {
+        if previous_establishes_upper && upper_is_augmented_dominant && bass_descends_to_target {
             let approach_bass = spell_pitch_class(next.root.letter, bass.pitch_class());
             readings.push(scored(
                 interpretation(
@@ -654,9 +654,11 @@ pub(crate) fn analyze_blackadder(
         for reading in &mut readings {
             // A dominant heard in the retained triad itself is not inferred
             // from the bass.
-            if reading.interpretation.structure
-                == BlackadderStructure::AugmentedSeventhThirdInversion
-            {
+            if matches!(
+                reading.interpretation.structure,
+                BlackadderStructure::AugmentedTriadOverBass
+                    | BlackadderStructure::AugmentedSeventhThirdInversion
+            ) {
                 continue;
             }
             if matches!(

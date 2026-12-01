@@ -1707,7 +1707,8 @@ fn augmented_dominant_with_approach_bass_outranks_tritone_substitute() {
 }
 #[test]
 fn retained_augmented_upper_structure_gates_bass_only_function() {
-    let progression = [item("C"), item("Caug"), item("Caug/F#"), item("FM7")];
+    // the V a fourth below B is only in the bass
+    let progression = [item("C"), item("Caug"), item("Caug/F#"), item("B")];
     let paths = Romanizer::new("C")
         .unwrap()
         .analyze_top_k_interpretations(&progression, 5);
@@ -1977,6 +1978,26 @@ fn rootless_dominant_blackadder_is_named_by_its_seventh() {
         assert_eq!(
             display[1].theoretical_symbol, expected,
             "{tonic} {symbols:?}"
+        );
+    }
+}
+
+#[test]
+fn retained_augmented_dominant_over_its_approach_bass_keeps_its_function() {
+    // I Iaug Iaug/#IV IV: the V+ is in the retained triad, not in the bass.
+    for (tonic, symbols, function) in [
+        ("C", ["C", "Caug", "Caug/F#", "FM7"], "V+/IV"),
+        ("E", ["EM7", "Eaug", "Eaug/Bb", "AM7"], "V+/IV"),
+        ("Ab", ["Cm7", "Faug", "Faug/B", "Bbm7"], "V+/ii"),
+    ] {
+        let progression: Vec<_> = symbols.iter().map(|s| item(s)).collect();
+        let display = Romanizer::new(tonic)
+            .unwrap()
+            .display_progression(&progression);
+        assert_eq!(
+            display[2].function_label.as_deref(),
+            Some(function),
+            "{symbols:?}"
         );
     }
 }
