@@ -131,6 +131,7 @@ pub(crate) fn analyze_global_context(
         };
         let contextual_next = if interpreter.behavior() == BehaviorProfile::StrictV1 {
             blackadder_prolongation_target(index, items, &nodes, &next_chord)
+                .or_else(|| past_passing_diminished(index, items, &nodes, &next_chord))
                 .or_else(|| effective_chord(next_chord[index]?, items, &nodes))
         } else {
             None
@@ -306,6 +307,7 @@ pub(crate) fn analyze_global_context(
                     &nodes,
                     &next_chord,
                 )
+                .or_else(|| past_passing_diminished(index, items, &nodes, &next_chord))
                 .or_else(|| {
                     next_chord[index].and_then(|next| effective_chord(next, items, &nodes))
                 }),
@@ -422,6 +424,32 @@ fn blackadder_prolongation_target(
     }
 
     effective_chord(target_index, items, nodes)
+}
+
+/// Look through one diminished chord that only carries a Blackadder's bass
+/// down to the relative minor (Caug/F# Fdim7 Em7 in G: F# F E), so that its iiø
+/// is read by the chord it goes to, and its bass is not named as the subV of
+/// the passing one (Gb).
+fn past_passing_diminished(
+    index: usize,
+    items: &[ProgressionItem],
+    nodes: &[Option<AnalysisNode>],
+    next_chord: &[Option<usize>],
+) -> Option<ParsedChord> {
+    let chord = items[index].chord()?;
+    let bass = chord.bass?;
+    let passing_index = next_chord[index]?;
+    let passing = items[passing_index].chord()?;
+    let passing_bass = passing.bass.unwrap_or(passing.root);
+    let target_index = next_chord[passing_index]?;
+    let target = nodes[target_index].as_ref()?;
+    let looks_through = has_exact_blackadder_shape(chord, bass)
+        && semitone_distance(bass, target.tonic) == 11
+        && passing.quality_parsed.class == QualityClass::Diminished
+        && semitone_distance(passing_bass, bass) == 11
+        && target.quality == QualityClass::Minor
+        && semitone_distance(target.effective_root, bass) == 10;
+    looks_through.then(|| effective_chord(target_index, items, nodes))?
 }
 
 fn pre_analyze(

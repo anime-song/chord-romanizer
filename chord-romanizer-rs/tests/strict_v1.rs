@@ -2097,3 +2097,46 @@ fn blackadder_before_the_supertonic_is_the_dominant_of_five() {
         );
     }
 }
+
+#[test]
+fn blackadder_on_the_leading_tone_is_the_half_diminished_two_of_the_relative_minor() {
+    // CM7 Caug/F# Fdim7 Em7 in G was Caug/Gb, IVaug/bI, the bass named
+    // as a subV of the passing chord.
+    let romanizer = Romanizer::new("G").unwrap();
+    for symbols in [
+        vec!["Bm7", "CM7", "Caug/F#", "Fdim7", "Em7(9,11)"],
+        vec!["Bm7", "CM7", "Caug/F#", "Em7"],
+    ] {
+        let progression: Vec<_> = symbols.iter().map(|s| item(s)).collect();
+        let display = romanizer.display_progression(&progression);
+        assert_eq!(display[2].theoretical_symbol, "Caug/F#");
+        assert_eq!(display[2].global_label, "VIIm7-5(9)");
+        assert_eq!(display[2].function_label.as_deref(), Some("PD"));
+
+        // the V of the key, its notes the same, comes next
+        let paths = romanizer.analyze_top_k_interpretations(&progression, 8);
+        let structures: Vec<_> = paths
+            .iter()
+            .filter_map(|path| path.selections[2].blackadder.as_ref())
+            .map(|reading| reading.structure)
+            .collect();
+        assert_eq!(
+            structures[0],
+            BlackadderStructure::HalfDiminishedAddNineOmitThird
+        );
+        let dominant = structures
+            .iter()
+            .position(|structure| *structure == BlackadderStructure::RootlessDominantThirdInBass);
+        assert!(
+            dominant.is_some_and(|position| position > 0),
+            "{structures:?}"
+        );
+    }
+
+    // Caug/Gb stays the subV of F
+    let progression: Vec<_> = ["GM7", "Caug/F#", "FM7"].iter().map(|s| item(s)).collect();
+    assert_eq!(
+        romanizer.display_progression(&progression)[1].theoretical_symbol,
+        "Caug/Gb"
+    );
+}

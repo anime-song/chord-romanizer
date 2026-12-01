@@ -357,13 +357,26 @@ pub(crate) fn analyze_blackadder(
                 && structure::is_dominant_for(next, behavior)
         })
         .map(|next| next.root);
+    // Also the iiø of the relative minor going to its i without a V (Caug/F#
+    // Fdim7 Em7 in G; the caller looks through the passing chord): the bass on
+    // VII, and the minor vi a whole step below it.
+    let relative_minor = context
+        .tonic
+        .zip(context.next_chord)
+        .filter(|(tonic, next)| {
+            semitone_distance(canonical_bass, *tonic) == 11
+                && semitone_distance(next.root, *tonic) == 9
+                && next.quality_parsed.class == QualityClass::Minor
+        });
+    let halfdim_function = (halfdim_target.is_some() || relative_minor.is_some())
+        .then_some(BlackadderFunction::Predominant);
     readings.push(scored(
         interpretation(
             canonical_bass,
             written_upper_root,
             canonical_upper_root,
             BlackadderStructure::HalfDiminishedAddNineOmitThird,
-            halfdim_target.map(|_| BlackadderFunction::Predominant),
+            halfdim_function,
             None,
             Some(canonical_bass),
             halfdim_target,
@@ -373,7 +386,7 @@ pub(crate) fn analyze_blackadder(
         format!("{canonical_bass}m7-5(9)"),
         root_override,
         bass_preference,
-        0.0,
+        if relative_minor.is_some() { 2.0 } else { 0.0 },
         "builtin.blackadder.structure.half_diminished",
         "Blackadder core permits an m7b5(add9) reading, but its minor third is omitted",
     ));
@@ -681,6 +694,32 @@ pub(crate) fn analyze_blackadder(
                 "The same notes support V/V over its third, whose V follows the supertonic of the same root",
             ));
         }
+    }
+
+    // 13. Beside the iiø of the relative minor, the key's own V over its third
+    // (D7(9,#11)/F# to Em7 in G), heard as deceptive: the notes are the same.
+    if let Some((tonic, _)) = relative_minor {
+        let dominant = spell_pitch_class(tonic.letter.shift(4), tonic.pitch_class().offset(7));
+        readings.push(scored(
+            interpretation(
+                canonical_bass,
+                written_upper_root,
+                canonical_upper_root,
+                BlackadderStructure::RootlessDominantThirdInBass,
+                Some(BlackadderFunction::Dominant),
+                None,
+                Some(dominant),
+                Some(tonic),
+                Some(BlackadderScale::LydianDominant),
+                Vec::new(),
+            ),
+            format!("{dominant}7(9,#11)/{canonical_bass}"),
+            root_override,
+            bass_preference,
+            1.0,
+            "builtin.blackadder.structure.rootless_dominant_deceptive",
+            "The same notes support the key's dominant over its third, moving deceptively to vi",
+        ));
     }
 
     classify_readings(&mut readings, context);
