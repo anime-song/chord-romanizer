@@ -19,8 +19,8 @@ use crate::domain::{
 use crate::interpreter::{ChordInterpreter, FunctionalRole, HybridCandidate, HybridKind};
 use crate::profile::{BehaviorProfile, KeyBoundaryPolicy, NoChordPolicy};
 use crate::speller::{
-    degree_from_spelling, degree_in_key, semitone_distance, spell_pitch_class,
-    target_accidental_preference,
+    calc_degree_base, degree_from_spelling, degree_in_key, semitone_distance, spell_chord_tone,
+    spell_degree_note, spell_pitch_class, target_accidental_preference,
 };
 use crate::structure;
 
@@ -282,6 +282,30 @@ pub(crate) fn analyze_global_context(
                 }
             }
 
+            // A diminished chord on the third of the chord it opens into
+            // (A#dim7 F#7, G#dim7 E7), or leading up into the bass of the next
+            // (A#dim7 Em/B), is named from that note.
+            if prefer_sharps.is_none() && node.is_diminished {
+                prefer_sharps = next_chord[index].and_then(|next_index| {
+                    let next = nodes[next_index].as_ref()?;
+                    let next_root = spell_degree_note(
+                        calc_degree_base(
+                            semitone_distance(next.effective_root, next.tonic),
+                            hints[next_index].prefer_sharps,
+                        ),
+                        next.tonic,
+                    );
+                    let from_next = semitone_distance(node.effective_root, next_root);
+                    if from_next == 4 && (next.is_dominant || next.quality == QualityClass::Major) {
+                        let wanted = spell_chord_tone(next_root, from_next);
+                        let degree = degree_from_spelling(wanted, node.tonic);
+                        return (degree.accidental != 0).then_some(degree.accidental > 0);
+                    }
+                    let bass = items[next_index].chord()?.bass?;
+                    (semitone_distance(bass, node.effective_root) == 1).then_some(true)
+                });
+            }
+
             // The same chord again, over the same or another bass (Bbdim7 then
             // A#dim7/E before B, Eb°/Gb then D#° before Em): nothing here
             // decides its spelling, and the one that moves on does.  Without
@@ -296,6 +320,21 @@ pub(crate) fn analyze_global_context(
                         prefer_sharps = hints[next_index].prefer_sharps;
                     }
                 }
+            }
+
+            // On the leading tone of the relative minor, a diminished chord is
+            // the #v that goes up to vi when the next has that note (A#dim7/G
+            // Em in D), the bvi when its root goes down to V (Abdim C/G in C).
+            if prefer_sharps.is_none()
+                && node.is_diminished
+                && semitone_distance(node.effective_root, node.tonic) == 8
+                && next_chord[index].is_some_and(|next| {
+                    items[next].chord().is_some_and(|next| {
+                        rises_into(node.effective_root, next, interpreter.behavior())
+                    })
+                })
+            {
+                prefer_sharps = Some(true);
             }
 
             ContextHint {
@@ -372,6 +411,16 @@ fn same_chord_over_any_bass(current: &AnalysisNode, next: &AnalysisNode) -> bool
         && current.quality == next.quality
         && current.seventh == next.seventh
         && current.tonic.pitch_class() == next.tonic.pitch_class()
+}
+
+/// Whether the note goes up a semitone into the chord, and not down into its bass.
+fn rises_into(note: SpelledNote, chord: &ParsedChord, behavior: BehaviorProfile) -> bool {
+    let above = note.pitch_class().offset(1);
+    let bass = chord.bass.unwrap_or(chord.root).pitch_class();
+    let in_chord = structure::formula_intervals(chord, behavior).is_some_and(|intervals| {
+        intervals.contains(&above.distance_from(chord.root.pitch_class()))
+    });
+    (in_chord || bass == above) && bass != note.pitch_class().offset(-1)
 }
 
 fn item_tonic(item: &ProgressionItem, default_tonic: SpelledNote) -> SpelledNote {

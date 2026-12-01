@@ -2140,3 +2140,38 @@ fn blackadder_on_the_leading_tone_is_the_half_diminished_two_of_the_relative_min
         "Caug/Gb"
     );
 }
+
+#[test]
+fn a_diminished_chord_is_named_from_the_note_it_leads_to() {
+    // C Em/B A#dim7 F#7 B in E minor was Bbdim7, as if on bIII of G; G#dim7
+    // E7 in C was Abdim7, and C#dim7 A7 was Dbdim7.
+    for (key, symbols, index, wanted) in [
+        ("G", vec!["C", "Em/B", "Bbdim7", "F#7", "B"], 2, "A#dim7"),
+        ("G", vec!["Em/G", "Bbdim7/E", "F#7", "B7"], 1, "A#dim7/E"),
+        ("G", vec!["F/A", "Bbdim7", "Em/B", "B7", "Em"], 1, "A#dim7"),
+        ("C", vec!["Am", "Abdim7", "E7", "Am"], 1, "G#dim7"),
+        ("C", vec!["C", "Dbdim7", "A7", "Dm"], 1, "C#dim7"),
+        ("C", vec!["C", "Dbdim7", "G7/D", "C"], 1, "C#dim7"),
+        (
+            "D",
+            vec!["Bm", "Bbdim7/G", "Em", "C#m7-5", "F#7"],
+            1,
+            "A#dim7/G",
+        ),
+        ("C", vec!["G", "Abdim", "FM7"], 1, "G#dim"),
+        // falling, it is still a flat
+        ("C", vec!["Am", "G#dim7", "C/G"], 1, "Abdim7"),
+        ("C", vec!["FM7", "G#dim7", "Em7"], 1, "Abdim7"),
+        ("C", vec!["Em7", "D#dim7", "Dm7"], 1, "Ebdim7"),
+        ("C", vec!["C/E", "D#dim7", "G7/D"], 1, "Ebdim7"),
+        ("C", vec!["Am", "G#dim7", "G7", "C"], 1, "Abdim7"),
+    ] {
+        let romanizer = Romanizer::new(key).unwrap();
+        let progression: Vec<_> = symbols.iter().map(|s| item(s)).collect();
+        assert_eq!(
+            romanizer.display_progression(&progression)[index].theoretical_symbol,
+            wanted,
+            "{symbols:?} in {key}"
+        );
+    }
+}
