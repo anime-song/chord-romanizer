@@ -26,8 +26,8 @@ use crate::analysis::{
 use crate::domain::{NoteLetter, ParsedChord, PitchClass, QualityClass, SpelledNote};
 use crate::profile::BehaviorProfile;
 use crate::speller::{
-    degree_in_key, name_of_pitch_class, semitone_distance, spell_pitch_class,
-    target_accidental_preference,
+    degree_in_key, diatonic_or_borrowed_note, name_of_pitch_class, semitone_distance,
+    spell_pitch_class, target_accidental_preference,
 };
 use crate::structure;
 
@@ -191,9 +191,14 @@ pub(crate) fn analyze_blackadder(
     // derived from it are named as the key names its notes: Eb in Ab, not the
     // D# of a sharp default, whose degree there is ##IV (Aaug/Eb, V of Ab,
     // read as D#7(9,b5)); Bb, the V/V of Ab, over Abaug/D, not A# (##I).
-    let spelling_preference =
-        bass_preference.or_else(|| context.tonic.and_then(target_accidental_preference));
-    let canonical_bass = name_of_pitch_class(bass.pitch_class(), spelling_preference);
+    // A note of the key, or one it borrows (bIII, bVI, bVII), is named as that
+    // degree, as the chord symbol is: Bb in C, not the A# of #VI7(9,b5).
+    let canonical_bass = match (bass_preference, context.tonic) {
+        (None, Some(tonic)) => diatonic_or_borrowed_note(bass, tonic).unwrap_or_else(|| {
+            name_of_pitch_class(bass.pitch_class(), target_accidental_preference(tonic))
+        }),
+        _ => name_of_pitch_class(bass.pitch_class(), bass_preference),
+    };
     // The written augmented root is evidence, not a separate interpretation:
     // all three rotations have the same pitch classes.  Use the member a
     // tritone above the bass as the deterministic public shape.  Key spelling

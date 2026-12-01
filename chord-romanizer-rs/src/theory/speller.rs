@@ -103,6 +103,14 @@ pub fn calc_degree_base(distance: u8, prefer_sharps: Option<bool>) -> Degree {
     )
 }
 
+/// A note of the key's major scale, or one it borrows (bIII, bVI, bVII), as
+/// that degree names it; `None` for any other.
+pub fn diatonic_or_borrowed_note(note: SpelledNote, tonic: SpelledNote) -> Option<SpelledNote> {
+    let distance = semitone_distance(note, tonic);
+    (MAJOR_SCALE_STEPS.contains(&distance) || matches!(distance, 3 | 8 | 10))
+        .then(|| spell_degree_note(calc_degree_base(distance, Some(false)), tonic))
+}
+
 pub fn degree_from_spelling(note: SpelledNote, tonic: SpelledNote) -> Degree {
     // The written letter fixes the Roman degree. The accidental is then the
     // chromatic difference between that scale-degree spelling and the note's

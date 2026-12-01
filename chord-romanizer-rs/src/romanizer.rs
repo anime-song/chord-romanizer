@@ -26,7 +26,7 @@ use crate::notation::formatter::{
 };
 use crate::profile::{BehaviorProfile, KeyBoundaryPolicy, NoChordPolicy};
 use crate::speller::{
-    MAJOR_SCALE_STEPS, calc_degree_base, degree_from_spelling, name_of_pitch_class,
+    calc_degree_base, degree_from_spelling, diatonic_or_borrowed_note, name_of_pitch_class,
     semitone_distance, simplify_spelling, spell_chord_tone, spell_degree_note,
 };
 use crate::structure;
@@ -456,7 +456,7 @@ impl Romanizer {
                             name_of_pitch_class(bass.pitch_class(), Some(prefer_sharps))
                         })
                         .or(paired_flat_bass)
-                        .or_else(|| self.diatonic_or_borrowed_bass(bass, tonic))
+                        .or_else(|| diatonic_or_borrowed_note(bass, tonic))
                         .unwrap_or(bass);
                     candidate.analysis.alter = Some(format!(
                         "{functional_bass}{}",
@@ -514,7 +514,7 @@ impl Romanizer {
                 tones
                     .get(&bass.pitch_class())
                     .copied()
-                    .or_else(|| self.diatonic_or_borrowed_bass(bass, tonic))
+                    .or_else(|| diatonic_or_borrowed_note(bass, tonic))
                     .unwrap_or(bass)
             } else if analysis.bass_preference.is_some() {
                 name_of_pitch_class(bass.pitch_class(), analysis.bass_preference)
@@ -524,7 +524,7 @@ impl Romanizer {
                 // otherwise F#/G# in G becomes the mixed Gb/G#.
                 paired_flat_bass
             } else {
-                self.diatonic_or_borrowed_bass(bass, tonic).unwrap_or(bass)
+                diatonic_or_borrowed_note(bass, tonic).unwrap_or(bass)
             };
             bass_fixed = Some(fixed);
             let bass_degree = degree_from_spelling(fixed, tonic);
@@ -711,20 +711,6 @@ impl Romanizer {
             is_resolution_target: node.is_some_and(|node| node.is_resolution_target),
             resolution_type,
         })
-    }
-
-    fn diatonic_or_borrowed_bass(
-        &self,
-        bass: SpelledNote,
-        tonic: SpelledNote,
-    ) -> Option<SpelledNote> {
-        let distance = semitone_distance(bass, tonic);
-        if MAJOR_SCALE_STEPS.contains(&distance) || matches!(distance, 3 | 8 | 10) {
-            let degree = calc_degree_base(distance, Some(false));
-            Some(spell_degree_note(degree, tonic))
-        } else {
-            None
-        }
     }
 
     #[allow(clippy::too_many_arguments)]
