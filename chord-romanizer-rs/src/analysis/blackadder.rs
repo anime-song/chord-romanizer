@@ -649,6 +649,40 @@ pub(crate) fn analyze_blackadder(
         }
     }
 
+    // 12. V/V over its third before the ii of the same root (Caug/F# Dm7 in C,
+    // D7(9,#11)/F#): the ii comes between it and the V it leads to.
+    if let (Some(tonic), Some(next)) = (context.tonic, context.next_chord) {
+        // not where the augmented triad is only retained (see below)
+        if !repeated_augmented_upper
+            && semitone_distance(canonical_bass, tonic) == 6
+            && semitone_distance(next.root, tonic) == 2
+            && next.quality_parsed.class == QualityClass::Minor
+        {
+            let dominant = spell_pitch_class(tonic.letter.shift(1), tonic.pitch_class().offset(2));
+            let target = spell_pitch_class(tonic.letter.shift(4), tonic.pitch_class().offset(7));
+            readings.push(scored(
+                interpretation(
+                    canonical_bass,
+                    written_upper_root,
+                    canonical_upper_root,
+                    BlackadderStructure::RootlessDominantThirdInBass,
+                    Some(BlackadderFunction::SecondaryDominant),
+                    None,
+                    Some(dominant),
+                    Some(target),
+                    Some(BlackadderScale::LydianDominant),
+                    Vec::new(),
+                ),
+                format!("{dominant}7(9,#11)/{canonical_bass}"),
+                root_override,
+                bass_preference,
+                0.0,
+                "builtin.blackadder.structure.rootless_dominant_before_supertonic",
+                "The same notes support V/V over its third, whose V follows the supertonic of the same root",
+            ));
+        }
+    }
+
     classify_readings(&mut readings, context);
     if repeated_augmented_upper {
         for reading in &mut readings {
@@ -702,6 +736,24 @@ pub(crate) fn transition_evidence(
     tonic: SpelledNote,
     behavior: BehaviorProfile,
 ) -> Vec<ScoreEvidence> {
+    // V/V moves to the ii of its own root on the way to V.
+    if interpretation.structure == BlackadderStructure::RootlessDominantThirdInBass
+        && next.quality_parsed.class == QualityClass::Minor
+        && interpretation
+            .effective_root
+            .is_some_and(|root| root.pitch_class() == next.root.pitch_class())
+        && interpretation.target_root.is_none_or(|target| {
+            next.bass
+                .is_none_or(|bass| bass.pitch_class() != target.pitch_class())
+        })
+    {
+        return vec![ScoreEvidence::new(
+            "builtin.blackadder.transition.dominant_before_supertonic",
+            6.0,
+            "Secondary dominant of V moves to the supertonic of the same root",
+        )];
+    }
+
     if interpretation
         .target_root
         .is_some_and(|target| target.pitch_class() != next.root.pitch_class())

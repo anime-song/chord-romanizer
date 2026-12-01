@@ -2075,3 +2075,25 @@ fn blackadder_label_names_its_bass_as_the_symbol_does() {
     assert_eq!(display[1].theoretical_symbol, "Eaug/Bb");
     assert_eq!(display[1].global_label, "bVII7(9,#11)");
 }
+
+#[test]
+fn blackadder_before_the_supertonic_is_the_dominant_of_five() {
+    // Caug/F# Dm7 in C, D7(9,#11)/F# with the ii before its V, was SDm.
+    for (tonic, symbols, label) in [
+        ("C", ["Am7", "Caug/F#", "Dm7", "G7"], "II7(9,#11)/#IV"),
+        ("E", ["E", "Eaug/A#", "F#m7(9)", "B7"], "II7(9,#11)/#IV"),
+        ("F", ["F", "Faug/B", "Gm7", "C7"], "II7(9,#11)/#IV"),
+    ] {
+        let progression: Vec<_> = symbols.iter().map(|s| item(s)).collect();
+        let display = Romanizer::new(tonic)
+            .unwrap()
+            .display_progression(&progression);
+        assert_eq!(display[1].theoretical_symbol, symbols[1]);
+        assert_eq!(display[1].global_label, label, "{symbols:?}");
+        assert_eq!(
+            display[1].function_label.as_deref(),
+            Some("V/V"),
+            "{symbols:?}"
+        );
+    }
+}
