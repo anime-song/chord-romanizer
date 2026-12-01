@@ -8,10 +8,10 @@
 
 use crate::analysis::context::{ContextHint, ResolutionKind, analyze_global_context};
 use crate::analysis::{
-    AnalysisLattice, AnalysisPath, BlackadderContext, HarmonicClassification,
-    HarmonicInterpretation, HarmonicRole, HarmonicSource, InterpretationFamily, InterpretationTree,
-    InterpretationTreeOptions, KeyAnalysisOptions, KeyedAnalysisPath, ScoreEvidence, TonalMode,
-    TonalPerspective, TonalScope,
+    AnalysisLattice, AnalysisPath, BlackadderContext, BlackadderInterpretation,
+    BlackadderStructure, HarmonicClassification, HarmonicInterpretation, HarmonicRole,
+    HarmonicSource, InterpretationFamily, InterpretationTree, InterpretationTreeOptions,
+    KeyAnalysisOptions, KeyedAnalysisPath, ScoreEvidence, TonalMode, TonalPerspective, TonalScope,
 };
 use crate::domain::{
     Degree, ParsedChord, ParsedSymbol, ProgressionItem, QualityClass, RomanDegree, SeventhQuality,
@@ -496,7 +496,10 @@ impl Romanizer {
         // Step 3: determine written root and bass. Inversion basses are spelled
         // from the chord formula; hybrid basses follow functional/key context.
         let mut root_fixed = analysis
-            .root_override
+            .blackadder
+            .as_ref()
+            .and_then(rootless_dominant_seventh)
+            .or(analysis.root_override)
             .or_else(|| self.sus_upper_root(chord, &analysis))
             .unwrap_or_else(|| spell_degree_note(base_degree, tonic));
         let mut degree_bass = None;
@@ -860,6 +863,17 @@ impl Romanizer {
 /// (`Romanizer::annotate_events`). Each pass can settle one more link of a
 /// chain of targets (a ii-V to a chord that is itself the V of the next).
 const SETTLE_PASSES: usize = 3;
+
+/// The written root of a Blackadder read as a rootless dominant over its third
+/// (Gaug/C# before D, A7(9,#11)/C#): that dominant's seventh.  The key-degree
+/// spelling would take the preference the dominant's own resolution gives (A to
+/// D, a sharp key) and write G as #VI, F##.
+fn rootless_dominant_seventh(reading: &BlackadderInterpretation) -> Option<SpelledNote> {
+    (reading.structure == BlackadderStructure::RootlessDominantThirdInBass)
+        .then_some(reading.effective_root)
+        .flatten()
+        .map(|dominant| spell_chord_tone(dominant, 10))
+}
 
 /// The written root of a theoretical symbol (`Ab` of `AbM7/C`).
 fn written_root(symbol: &str) -> Option<SpelledNote> {

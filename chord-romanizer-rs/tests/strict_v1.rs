@@ -1958,3 +1958,25 @@ fn minor_chord_rising_to_a_major_one_is_named_as_its_iii() {
         assert_eq!(display[1].theoretical_symbol, written[1], "{written:?}");
     }
 }
+
+#[test]
+fn rootless_dominant_blackadder_is_named_by_its_seventh() {
+    // Gaug/C# before D in A, A7(9,#11)/C#: the augmented root is its seventh
+    // G, not F## (#VIaug/III), whichever of its three names it was given.
+    for (tonic, symbols, expected) in [
+        ("A", ["A", "Gaug/C#", "DM7"], "Gaug/C#"),
+        ("A", ["A", "Baug/C#", "DM7"], "Gaug/C#"),
+        ("F#", ["F#", "Eaug/A#", "BM7"], "Eaug/A#"),
+        ("C", ["C", "Bbaug/E", "FM7"], "Bbaug/E"),
+        ("Db", ["Db", "Baug/F", "GbM7"], "Cbaug/F"),
+    ] {
+        let progression: Vec<_> = symbols.iter().map(|s| item(s)).collect();
+        let display = Romanizer::new(tonic)
+            .unwrap()
+            .display_progression(&progression);
+        assert_eq!(
+            display[1].theoretical_symbol, expected,
+            "{tonic} {symbols:?}"
+        );
+    }
+}
