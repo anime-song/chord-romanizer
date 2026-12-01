@@ -1982,6 +1982,26 @@ fn rootless_dominant_blackadder_is_named_by_its_seventh() {
 }
 
 #[test]
+fn blackadder_target_heard_as_sus_has_no_minor_mode() {
+    // Am7/D is D9sus4, the V: subV/V, not the subV/v of its upper minor chord.
+    for (tonic, symbols, function) in [
+        ("G", ["Em7", "Aaug/Eb", "Am7/D"], "subV/V"),
+        ("A", ["C#m7", "F#aug/C", "F#m7/B"], "subV/II"),
+        ("G", ["Em7", "Baug/F", "Em7"], "subV/vi"),
+    ] {
+        let progression: Vec<_> = symbols.iter().map(|s| item(s)).collect();
+        let display = Romanizer::new(tonic)
+            .unwrap()
+            .display_progression(&progression);
+        assert_eq!(
+            display[1].function_label.as_deref(),
+            Some(function),
+            "{symbols:?}"
+        );
+    }
+}
+
+#[test]
 fn blackadder_label_names_its_bass_as_the_symbol_does() {
     // Eaug/Bb in C was written with Bb and read #VI7(9,b5).
     let progression: Vec<_> = ["Am7", "Eaug/Bb", "Dm7"].iter().map(|s| item(s)).collect();

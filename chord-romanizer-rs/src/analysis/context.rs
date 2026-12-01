@@ -43,6 +43,8 @@ pub(crate) struct AnalysisNode {
     pub quality: QualityClass,
     pub seventh: Option<SeventhQuality>,
     pub tonal_mode: TonalMode,
+    /// Read as a sus chord on its bass (Am7/D as D9sus4), which has no third.
+    pub is_sus_on_bass: bool,
     /// All local slash/hybrid readings are retained even though the fields
     /// above summarize the current 1-best reading.
     pub hybrid_candidates: Vec<HybridCandidate>,
@@ -512,6 +514,10 @@ fn pre_analyze(
         quality: chord.quality_parsed.class,
         seventh: chord.quality_parsed.seventh,
         tonal_mode: tonal_mode(chord),
+        is_sus_on_bass: matches!(
+            analysis.kind,
+            HybridKind::SusFourNine | HybridKind::SusFourSevenFlatNine
+        ),
         hybrid_candidates,
         constant_structure_member: None,
         harmonic_interpretations: Vec::new(),
@@ -591,8 +597,19 @@ fn detect_ii_v_and_resolutions(
             }
         }
         if let Some(relation) = dominant_relation {
-            let perspective =
-                tonal_perspective(current.tonic, next.effective_root, next.tonal_mode);
+            // The reading of a Blackadder leaves such a target without a mode
+            // (blackadder.rs `target_mode`), and so does this one beside it.
+            let mode = if next.is_sus_on_bass
+                && current
+                    .hybrid_candidates
+                    .iter()
+                    .any(|candidate| candidate.analysis.blackadder.is_some())
+            {
+                TonalMode::Unknown
+            } else {
+                next.tonal_mode
+            };
+            let perspective = tonal_perspective(current.tonic, next.effective_root, mode);
             let mut dominant = HarmonicClassification::with_role(HarmonicRole::Dominant);
             dominant.dominant_relation = Some(relation);
             dominant.local_degree = Some(if relation == DominantRelation::LeadingTone {

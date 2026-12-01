@@ -1034,7 +1034,7 @@ fn classify_readings(readings: &mut [ScoredBlackadder], context: BlackadderConte
                 classification.perspective = Some(tonal_perspective(
                     global_tonic,
                     local_tonic,
-                    target_chord.map_or(TonalMode::Unknown, tonal_mode),
+                    target_chord.map_or(TonalMode::Unknown, target_mode),
                 ));
             }
         }
@@ -1058,6 +1058,18 @@ fn tonal_perspective(
         },
         mode,
     }
+}
+
+/// The mode of a target.  One named by its bass (Am7/D, the D9sus4 a V may
+/// move to) has no third: the triad above says nothing of its mode.
+fn target_mode(chord: &ParsedChord) -> TonalMode {
+    if chord
+        .bass
+        .is_some_and(|bass| bass.pitch_class() == chord.root.pitch_class())
+    {
+        return TonalMode::Unknown;
+    }
+    tonal_mode(chord)
 }
 
 fn tonal_mode(chord: &ParsedChord) -> TonalMode {
