@@ -1936,3 +1936,25 @@ fn minor_chord_on_the_tritone_rising_a_semitone_stays_sharp() {
         assert_eq!(display[1].theoretical_symbol, spelled, "{written:?}");
     }
 }
+
+#[test]
+fn minor_chord_rising_to_a_major_one_is_named_as_its_iii() {
+    // F#m7 G#m7 AM7 in G, the ii iii IV of E, read Abm7.
+    let romanizer = Romanizer::new("G").unwrap();
+    let progression: Vec<_> = ["C#m7", "F#m7", "G#m7", "AM7", "B"]
+        .iter()
+        .map(|s| item(s))
+        .collect();
+    let display = romanizer.display_progression(&progression);
+    assert_eq!(display[2].theoretical_symbol, "G#m7");
+    assert_eq!(display[2].global_label, "#i7");
+
+    // the bVII minor, and a chord that only turned minor, stay flat
+    for written in [["C", "Bbm7", "B6"], ["Eb", "Ebm", "E"]] {
+        let progression: Vec<_> = written.iter().map(|s| item(s)).collect();
+        let display = Romanizer::new("C")
+            .unwrap()
+            .display_progression(&progression);
+        assert_eq!(display[1].theoretical_symbol, written[1], "{written:?}");
+    }
+}

@@ -179,6 +179,30 @@ pub(crate) fn analyze_global_context(
                     1 if node.is_diminished => prefer_sharps = Some(true),
                     1 if node.is_minor
                         && semitone_distance(node.effective_root, node.tonic) == 6 => {}
+                    // A minor chord rising to a major one is the iii of the
+                    // IV it leads to (F#m7 G#m7 AM7 in G, from E): on the
+                    // letter below that chord's, not Abm7.  The bVII minor is a
+                    // degree of its own, and a chord that only turned minor
+                    // (Bb/D Bbm/Db B) keeps its name.
+                    1 if node.is_minor
+                        && next.is_tonic_quality
+                        && next.quality == QualityClass::Major
+                        && semitone_distance(node.effective_root, node.tonic) != 10
+                        && !previous_chord[index]
+                            .and_then(|previous| nodes[previous].as_ref())
+                            .is_some_and(|previous| {
+                                semitone_distance(previous.effective_root, node.effective_root) == 0
+                            }) =>
+                    {
+                        let wanted = spell_pitch_class(
+                            next.effective_root.letter.shift(6),
+                            node.effective_root.pitch_class(),
+                        );
+                        prefer_sharps = Some(
+                            wanted.accidental.abs() < 2
+                                && degree_from_spelling(wanted, node.tonic).accidental > 0,
+                        );
+                    }
                     1 => prefer_sharps = Some(false),
                     11 => prefer_sharps = Some(false),
                     _ => {}
