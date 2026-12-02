@@ -2142,6 +2142,29 @@ fn blackadder_on_the_leading_tone_is_the_half_diminished_two_of_the_relative_min
 }
 
 #[test]
+fn a_related_ii_is_named_a_fourth_below_its_dominant_as_named() {
+    // G#m7 C#7 Gm7/C in D was Abm7 C#7, the ii named from Db7 (the subV of
+    // C) while the subV kept its name on the scale: an augmented third.
+    for (key, symbols, wanted) in [
+        ("D", vec!["D6", "G#m7", "C#7", "Gm7/C"], ["G#m7", "C#7"]),
+        ("F", vec!["FM7", "Bm7", "E7", "Eb"], ["Bm7", "E7"]),
+        ("C", vec!["C", "Abm7", "Db7", "C"], ["Abm7", "Db7"]),
+    ] {
+        let romanizer = Romanizer::new(key).unwrap();
+        let progression: Vec<_> = symbols.iter().map(|s| item(s)).collect();
+        let display = romanizer.display_progression(&progression);
+        assert_eq!(
+            [
+                display[1].theoretical_symbol.as_str(),
+                display[2].theoretical_symbol.as_str()
+            ],
+            wanted,
+            "{symbols:?} in {key}"
+        );
+    }
+}
+
+#[test]
 fn a_diminished_chord_is_named_from_the_note_it_leads_to() {
     // C Em/B A#dim7 F#7 B in E minor was Bbdim7, as if on bIII of G; G#dim7
     // E7 in C was Abdim7, and C#dim7 A7 was Dbdim7.

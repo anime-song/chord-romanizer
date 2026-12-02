@@ -234,12 +234,15 @@ pub(crate) fn analyze_global_context(
                 // leaning sharp.  Only a degree on the scale (no accidental)
                 // falls back to the target's leaning.
                 let wanted = if node.is_ii_v_start {
-                    // the dominant named from the target: a V a fifth above
-                    // it, a subV a semitone above it; the ii from its
-                    // dominant: a fifth above it (Gbm7 Cb7 Bb in F, not
-                    // F#m7), or on its letter a semitone above a subV (Fbm7
-                    // Eb7 Ebb in Db, not Em7)
-                    let dominant = next_chord[index].and_then(|dominant| nodes[dominant].as_ref());
+                    // The ii a fourth below its dominant (the related ii) is
+                    // named from the dominant as the dominant is named, a
+                    // perfect fourth below it: Gbm7 Cb7 Bb in F, not F#m7;
+                    // G#m7 C#7 C in D, not Abm7 (an augmented third under
+                    // the C#7).  The ii of the target before a subV is a
+                    // step above the target, on the letter of the subV named
+                    // from the target: Fbm7 Eb7 Ebb in Db, not Em7.
+                    let dominant_index = next_chord[index];
+                    let dominant = dominant_index.and_then(|dominant| nodes[dominant].as_ref());
                     dominant.and_then(|dominant| {
                         // only a dominant that goes to the target: any other
                         // keeps the target's leaning below
@@ -250,18 +253,32 @@ pub(crate) fn analyze_global_context(
                                 1 => 1,
                                 _ => return None,
                             };
-                        let ii_letters_up =
+                        let (named, ii_letters_up) =
                             match semitone_distance(dominant.effective_root, node.effective_root) {
-                                5 => 4,
-                                11 => 0,
+                                5 => (
+                                    spell_degree_note(
+                                        calc_degree_base(
+                                            semitone_distance(
+                                                dominant.effective_root,
+                                                dominant.tonic,
+                                            ),
+                                            hints[dominant_index?].prefer_sharps,
+                                        ),
+                                        dominant.tonic,
+                                    ),
+                                    4,
+                                ),
+                                11 => (
+                                    spell_pitch_class(
+                                        target.effective_root.letter.shift(letters_up),
+                                        dominant.effective_root.pitch_class(),
+                                    ),
+                                    0,
+                                ),
                                 _ => return None,
                             };
-                        let dominant = spell_pitch_class(
-                            target.effective_root.letter.shift(letters_up),
-                            dominant.effective_root.pitch_class(),
-                        );
                         Some(spell_pitch_class(
-                            dominant.letter.shift(ii_letters_up),
+                            named.letter.shift(ii_letters_up),
                             node.effective_root.pitch_class(),
                         ))
                     })
