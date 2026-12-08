@@ -10,7 +10,7 @@ use crate::analysis::ordinary::{HarmonyObservation, infer_ordinary_interpretatio
 use crate::analysis::{
     BlackadderContext, DominantRelation, HarmonicClassification, HarmonicInterpretation,
     HarmonicRole, HarmonicSource, InterpretationFamily, ScoreEvidence, TonalMode, TonalPerspective,
-    TonalScope, blackadder_bass, has_exact_blackadder_shape,
+    TonalScope, blackadder_bass,
 };
 use crate::domain::{
     Degree, ParsedChord, ParsedSymbol, ProgressionItem, QualityClass, RomanDegree, SeventhQuality,
@@ -488,10 +488,7 @@ fn blackadder_prolongation_target(
     next_chord: &[Option<usize>],
 ) -> Option<ParsedChord> {
     let chord = items[index].chord()?;
-    let bass = chord.bass?;
-    if !has_exact_blackadder_shape(chord, bass) {
-        return None;
-    }
+    let bass = blackadder_bass(chord)?;
 
     let dominant_index = next_chord[index]?;
     let dominant = nodes[dominant_index].as_ref()?;
@@ -525,7 +522,7 @@ fn past_passing_diminished(
     let passing_bass = passing.bass.unwrap_or(passing.root);
     let target_index = next_chord[passing_index]?;
     let target = nodes[target_index].as_ref()?;
-    let looks_through = has_exact_blackadder_shape(chord, bass)
+    let looks_through = blackadder_bass(chord).is_some()
         && semitone_distance(bass, target.tonic) == 11
         && passing.quality_parsed.class == QualityClass::Diminished
         && semitone_distance(passing_bass, bass) == 11

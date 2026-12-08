@@ -9,8 +9,8 @@
 use crate::analysis::ScoreEvidence;
 use crate::analysis::blackadder::{
     BlackadderContext, BlackadderFunction, BlackadderInterpretation, BlackadderStructure,
-    analyze_blackadder, bass_preference_from_resolution as blackadder_bass_preference, named_bass,
-    transition_score,
+    analyze_blackadder, bass_preference_from_resolution as blackadder_bass_preference,
+    is_plain_augmented_triad, named_bass, transition_score,
 };
 use crate::domain::{ParsedChord, QualityClass, SpelledNote};
 use crate::profile::BehaviorProfile;
@@ -516,7 +516,12 @@ impl ChordInterpreter {
         // bass. Otherwise the same interval set could describe a conventional
         // tertian chord and the sus label would be misleading.
         let has_third = relative.contains(&3) || relative.contains(&4);
-        if !has_third {
+        // Nor an augmented chord with a tritone over the bass: its raised
+        // fifth there is a flat fifth beside the fourth, no suspension
+        // (DaugM7/G# is G# A# C# D F#, not G#9sus4).
+        let augmented_over_tritone =
+            chord.quality_parsed.class == QualityClass::Augmented && relative.contains(&6);
+        if !has_third && !augmented_over_tritone {
             if [2, 5, 10]
                 .into_iter()
                 .all(|value| relative.contains(&value))
@@ -593,6 +598,9 @@ fn seventh_over_bass(
     chord: &ParsedChord,
     context: BlackadderContext<'_>,
 ) -> Option<HybridCandidate> {
+    if !is_plain_augmented_triad(chord) {
+        return None;
+    }
     let written_bass = chord.bass?;
     let bass_pc = written_bass.pitch_class();
     let relative: std::collections::HashSet<u8> = structure::aug_triad_pitch_classes(chord.root)

@@ -323,6 +323,21 @@ fn parse_base(compact: &str) -> ParsedBase<'_> {
         ),
         ("sus2", QualityClass::Suspended2, None, &[]),
         ("sus4", QualityClass::Suspended4, None, &[]),
+        // The 7 of an augmented seventh is minor, as on any other seventh
+        // chord (C E G# Bb); read as a bare degree after `aug` it was the
+        // major seventh, and Caug7 an augM7.
+        (
+            "augM7",
+            QualityClass::Augmented,
+            Some(SeventhQuality::Major),
+            &[],
+        ),
+        (
+            "aug7",
+            QualityClass::Augmented,
+            Some(SeventhQuality::Minor),
+            &[],
+        ),
         ("aug", QualityClass::Augmented, None, &[]),
         ("dim", QualityClass::Diminished, None, &[]),
         (
@@ -405,6 +420,12 @@ fn parse_base(compact: &str) -> ParsedBase<'_> {
         ("7", QualityClass::Major, Some(SeventhQuality::Minor), &[]),
         ("6", QualityClass::Major, None, &[ChordDegree::Sixth]),
         ("5", QualityClass::Power, None, &[]),
+        (
+            "+7",
+            QualityClass::Augmented,
+            Some(SeventhQuality::Minor),
+            &[],
+        ),
         ("+", QualityClass::Augmented, None, &[]),
         ("o", QualityClass::Diminished, None, &[]),
     ];
@@ -609,5 +630,21 @@ mod tests {
         assert_eq!(minor_major.class, QualityClass::Minor);
         assert_eq!(minor_major.seventh, Some(SeventhQuality::Major));
         assert!(minor_major.is_fully_recognized());
+    }
+
+    #[test]
+    fn the_seventh_of_an_augmented_seventh_is_minor() {
+        for raw in ["aug7", "+7", "aug7(9)"] {
+            let quality = ChordQuality::parse(raw);
+            assert_eq!(quality.class, QualityClass::Augmented, "{raw}");
+            assert_eq!(quality.seventh, Some(SeventhQuality::Minor), "{raw}");
+            assert!(quality.is_fully_recognized(), "{raw}");
+        }
+        for raw in ["augM7", "augM7(#9)"] {
+            let quality = ChordQuality::parse(raw);
+            assert_eq!(quality.class, QualityClass::Augmented, "{raw}");
+            assert_eq!(quality.seventh, Some(SeventhQuality::Major), "{raw}");
+            assert!(quality.is_fully_recognized(), "{raw}");
+        }
     }
 }

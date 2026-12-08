@@ -2647,3 +2647,53 @@ fn blackadders_a_fourth_apart_are_a_chain_of_dominants() {
         }
     }
 }
+
+#[test]
+fn only_the_augmented_triad_alone_is_read_from_its_notes_over_the_bass() {
+    // Caug7/D has a Bb, Caug(addb9)/D a Db, Caug(no3)/D no E: not the four
+    // notes of a Blackadder, nor an mM7 or augM7 over A or B
+    for symbol in [
+        "Caug7/D",
+        "Caug(addb9)/D",
+        "Caug(add#9)/D",
+        "Caug(no3)/D",
+        "Caug7/A",
+        "Caug(addb9)/A",
+        "Caug7/B",
+        "Caug(no3)/B",
+    ] {
+        let (theoretical, global, functional) = shown("C", &["C", symbol, "FM7"], 1);
+        assert_eq!(theoretical, symbol);
+        assert!(
+            !global.contains("7(9,") && !global.contains("mM7") && !global.contains("augM7"),
+            "{symbol}: {global}"
+        );
+        assert_eq!(functional, None, "{symbol}");
+    }
+    // the triad alone still is
+    assert_eq!(shown("C", &["C", "Caug/D", "FM7"], 1).0, "G#aug/D");
+    assert_eq!(shown("C", &["Am", "Caug/A", "Am7"], 1).1, "VImM7");
+}
+
+#[test]
+fn an_augmented_seventh_is_a_dominant_with_its_minor_seventh() {
+    // Gaug7 is G B D# F: the V+7 of C, not the GaugM7 its bare 7 was read as
+    for (key, symbols, degree, function) in [
+        ("C", vec!["Dm7", "Gaug7", "C"], "Vaug7", "D"),
+        ("C", vec!["Dm7", "G+7", "C"], "V+7", "D"),
+        ("C", vec!["Dm7", "Gaug7(9)", "C"], "Vaug7(9)", "D"),
+        ("C", vec!["C", "Caug7", "F"], "Iaug7", "V/IV"),
+        ("C", vec!["C", "Caug7/Bb", "F"], "Iaug7", "V/IV"),
+    ] {
+        let (_, global, functional) = shown(key, &symbols, 1);
+        assert_eq!(
+            (global.as_str(), functional.as_deref()),
+            (degree, Some(function)),
+            "{symbols:?} in {key}"
+        );
+    }
+    // an augmented chord over a tritone is not a sus chord: DaugM7/G# is
+    // G# A# C# D F#, its D a flat fifth beside the fourth
+    let (_, global, _) = shown("E", &["DM7", "DaugM7/G#", "DM7/A"], 1);
+    assert!(!global.contains("sus"), "{global}");
+}

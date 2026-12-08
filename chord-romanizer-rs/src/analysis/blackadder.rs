@@ -182,7 +182,7 @@ pub(crate) fn analyze_blackadder(
     let Some(bass) = chord.bass else {
         return Vec::new();
     };
-    if !has_exact_blackadder_shape(chord, bass) {
+    if !is_plain_augmented_triad(chord) || !has_exact_blackadder_shape(chord, bass) {
         return Vec::new();
     }
     // A Blackadder next is heard from its bass, where the chord it can be has
@@ -1112,9 +1112,21 @@ pub(crate) fn transition_score(
     .sum()
 }
 
+/// The augmented triad alone, nothing added to it or left out of it: only
+/// then are its three notes and the bass the whole chord (Caug7/D has C, D,
+/// E, G# and Bb, Caug(addb9)/D a Db, Caug(no3)/D no E).
+pub(crate) fn is_plain_augmented_triad(chord: &ParsedChord) -> bool {
+    let quality = &chord.quality_parsed;
+    quality.class == QualityClass::Augmented
+        && quality.seventh.is_none()
+        && quality.modifiers.is_empty()
+        && quality.omissions.is_empty()
+        && quality.unknown_tokens.is_empty()
+}
+
 /// The bass of a Blackadder, the root of the dominant it can be.
 pub(crate) fn blackadder_bass(chord: &ParsedChord) -> Option<SpelledNote> {
-    if chord.quality_parsed.class != QualityClass::Augmented {
+    if !is_plain_augmented_triad(chord) {
         return None;
     }
     chord
