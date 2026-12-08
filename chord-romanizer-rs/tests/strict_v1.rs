@@ -2536,6 +2536,42 @@ fn blackadders_a_whole_tone_apart_move_in_one_whole_tone_collection() {
 }
 
 #[test]
+fn a_blackadder_a_semitone_over_the_next_is_its_subv() {
+    // the next is a dominant on its bass, and a subV goes to a dominant as
+    // it does to a tonic (Db7 G7): Ab7(9,#11) G7(9,#11) C
+    for (key, symbols, expected) in [
+        (
+            "C",
+            vec!["Bbaug/Ab", "Aaug/G", "C"],
+            vec![("bVI7(9,#11)", "subV/V"), ("V7(9,#11)", "V/I")],
+        ),
+        // named on the letter above the bass it falls to, as any subV is
+        (
+            "Db",
+            vec!["Bbm7", "Ebaug/A", "Daug/Ab", "Db"],
+            vec![("vi7", ""), ("bVI7(9,#11)", "subV/V"), ("V7(9,#11)", "V/I")],
+        ),
+        (
+            "C",
+            vec!["Eaug/D", "Ebaug/Db", "C"],
+            vec![("bbIII7(9,#11)", "subV/bII"), ("bII7(9,#11)", "subV/I")],
+        ),
+    ] {
+        for (index, (degree, function)) in expected.into_iter().enumerate() {
+            if function.is_empty() {
+                continue;
+            }
+            let (_, global, functional) = shown(key, &symbols, index);
+            assert_eq!(
+                (global.as_str(), functional.as_deref()),
+                (degree, Some(function)),
+                "{symbols:?} in {key}, chord {index}"
+            );
+        }
+    }
+}
+
+#[test]
 fn blackadders_a_fourth_apart_are_a_chain_of_dominants() {
     // Each is the dominant of the next one's bass: D7(9,#11) G7(9,#11) C.
     // Alone the first of them was SDm (D F# G# C holds Ab) or had no

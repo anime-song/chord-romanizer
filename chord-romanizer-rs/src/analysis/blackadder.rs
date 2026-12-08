@@ -964,7 +964,12 @@ pub(crate) fn transition_evidence(
         Some(BlackadderFunction::TritoneSubstitute)
             if semitone_distance(next.root, interpretation.canonical_bass) == 11
                 && (structure::is_tonic_for(next, behavior)
-                    || structure::is_dominant_for(next, behavior)) =>
+                    || structure::is_dominant_for(next, behavior)
+                    || (next_blackadder.is_some()
+                        && matches!(
+                            interpretation.structure,
+                            BlackadderStructure::DominantNinthOmitThirdAndFifth { .. }
+                        ))) =>
         {
             (
                 "builtin.blackadder.transition.tritone_substitute",
@@ -1110,10 +1115,14 @@ fn dominant_function_from_next(
     };
     // Another Blackadder is a dominant on its own bass: one a fourth above is
     // the next link of a chain of dominants (F@ Bb@ Eb@), and is named as the
-    // fourth of this one (Ab7 to Db, though Gaug/C# is written).
+    // fourth of this one (Ab7 to Db, though Gaug/C# is written); one a
+    // semitone below is the dominant this one is the subV of (Ab@ G@), as a
+    // subV goes to a dominant (Db7 G7).
     if let Some(next_bass) = next_blackadder {
-        if semitone_distance(next_bass, bass) != 5 {
-            return (None, None);
+        match semitone_distance(next_bass, bass) {
+            5 => {}
+            11 => return (Some(BlackadderFunction::TritoneSubstitute), Some(next_bass)),
+            _ => return (None, None),
         }
         let target = spell_pitch_class(bass.letter.shift(3), next_bass.pitch_class());
         let function = if tonic.is_some_and(|tonic| tonic.pitch_class() == target.pitch_class()) {
