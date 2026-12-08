@@ -74,12 +74,13 @@ def test_augmented_dominant_with_approach_bass_outranks_substitute():
     paths = romanizer.analyze_top_k_interpretations(progression, k=3)
     reading = paths[0].selections[1].blackadder
 
-    assert display[1].combined_label == "Caug/F# [Iaug/#IV|V+/IV]"
+    # the bass passes down 5 b5 4
+    assert display[1].combined_label == "Caug/Gb [Iaug/bV|V+/IV]"
     assert reading is not None
     assert reading.structure == "augmented_triad_over_bass"
     assert reading.function == "secondary_dominant"
     assert reading.origin == "upper_structure_with_independent_bass"
-    assert reading.canonical_bass == "F#"
+    assert reading.canonical_bass == "Gb"
     assert reading.effective_root == "C"
     assert reading.target_root == "F"
     assert "chromatic_approach_bass" in reading.classification.families

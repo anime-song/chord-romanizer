@@ -292,7 +292,10 @@ major keyの`#ivm7-5`は、配置だけを根拠に`PD`とはしません。直�
 
 `C → Caug/F# → FM7`では、Caugを`V+/IV`、F# bassをFへ半音下行する
 独立したapproach bassとして扱います。したがってsubVではなく、
-`Caug/F# [Iaug/#IV|V+/IV]`を1-bestとして表示します。
+`Caug/Gb [Iaug/bV|V+/IV]`を1-bestとして表示します。5→b5→4と下行する
+経過音なので、bassはsubVの読みと同じくGbと綴ります。同じ音でも
+`F#m7-5(9)`（B7へ）や`D7(9,#11)/F#`（G・Dm7へ）として読む場合は、
+その和音の音としてF#と綴ります。
 
 ## StrictV1と旧バージョン互換
 

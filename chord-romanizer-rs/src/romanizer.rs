@@ -516,6 +516,16 @@ impl Romanizer {
                     .copied()
                     .or_else(|| diatonic_or_borrowed_note(bass, tonic))
                     .unwrap_or(bass)
+            } else if let Some(named) = analysis
+                .blackadder
+                .as_ref()
+                .map(|reading| reading.canonical_bass)
+                .filter(|named| named.pitch_class() == bass.pitch_class())
+            {
+                // A Blackadder's bass is named by the reading chosen: Cb, the
+                // bII of a subV of Bb, where a flat preference alone keeps B;
+                // F#, the third of D7, beside the Gb of a subV of F.
+                named
             } else if analysis.bass_preference.is_some() {
                 name_of_pitch_class(bass.pitch_class(), analysis.bass_preference)
             } else if let Some(paired_flat_bass) = paired_flat_bass {

@@ -187,18 +187,22 @@ pub(crate) fn analyze_blackadder(
     }
 
     let bass_preference = bass_preference_from_resolution(bass, context.next_chord);
-    // Without a semitone resolution to decide it, the bass and the roots
-    // derived from it are named as the key names its notes: Eb in Ab, not the
-    // D# of a sharp default, whose degree there is ##IV (Aaug/Eb, V of Ab,
-    // read as D#7(9,b5)); Bb, the V/V of Ab, over Abaug/D, not A# (##I).
-    // A note of the key, or one it borrows (bIII, bVI, bVII), is named as that
-    // degree, as the chord symbol is: Bb in C, not the A# of #VI7(9,b5).
-    let canonical_bass = match (bass_preference, context.tonic) {
-        (None, Some(tonic)) => diatonic_or_borrowed_note(bass, tonic).unwrap_or_else(|| {
-            name_of_pitch_class(bass.pitch_class(), target_accidental_preference(tonic))
-        }),
-        _ => name_of_pitch_class(bass.pitch_class(), bass_preference),
-    };
+    // The bass as the key names it: Eb in Ab, not the D# of a sharp default,
+    // whose degree there is ##IV (Aaug/Eb, V of Ab, read as D#7(9,b5)); Bb,
+    // the V/V of Ab, over Abaug/D, not A# (##I).  A note of the key, or one it
+    // borrows (bIII, bVI, bVII), is named as that degree, as the chord symbol
+    // is: Bb in C, not the A# of #VI7(9,b5).
+    let key_bass = key_name(bass, context.tonic);
+    let canonical_bass = match bass_preference {
+        None => key_bass,
+        Some(_) => None,
+    }
+    .unwrap_or_else(|| name_of_pitch_class(bass.pitch_class(), bass_preference));
+    // A bass falling a semitone into the root of the chord it leads to, as the
+    // root of its subV or as the approach under V+, is named on the letter
+    // above that root: Cb over Bb (bII), Gb over F in I Iaug/bV IV.  A flat
+    // preference alone kept B, and wrote the subV of Bb as #I7(9,b5).
+    let falling_bass = falling_neighbor_name(bass, context.next_chord);
     // The written augmented root is evidence, not a separate interpretation:
     // all three rotations have the same pitch classes.  Use the member a
     // tritone above the bass as the deterministic public shape.  Key spelling
@@ -277,8 +281,10 @@ pub(crate) fn analyze_blackadder(
 
     // 2. In I -> Iaug/approach-bass -> IV, the augmented upper structure is
     // V+ of IV while the slash bass is an independent upper chromatic neighbor
-    // of the target bass. Keep the sharp approach spelling (F# -> F) instead
-    // of respelling the bass as Gb and hearing a bass-rooted subV.
+    // of the target bass, passing down from the fifth: 5 b5 4, Gb over F, as
+    // the subV reading of the same chord names it.  The bass keeps its sharp
+    // name where the same notes are a chord on it that names it so
+    // (F#m7-5(9) going to B7, D7(9,#11)/F# going to G or Dm7).
     if let (Some(tonic), Some(previous), Some(next)) =
         (context.tonic, context.previous_chord, context.next_chord)
     {
@@ -292,7 +298,7 @@ pub(crate) fn analyze_blackadder(
             && structure::is_tonic_for(next, behavior);
         let bass_descends_to_target = semitone_distance(next.root, bass) == 11;
         if previous_establishes_upper && upper_is_augmented_dominant && bass_descends_to_target {
-            let approach_bass = spell_pitch_class(next.root.letter, bass.pitch_class());
+            let approach_bass = falling_bass.unwrap_or(canonical_bass);
             readings.push(scored(
                 interpretation(
                     approach_bass,
@@ -308,7 +314,7 @@ pub(crate) fn analyze_blackadder(
                 ),
                 format!("{canonical_upper_root}aug/{approach_bass}"),
                 root_override,
-                Some(approach_bass.accidental >= 0),
+                bass_preference,
                 1.5,
                 "builtin.blackadder.function.augmented_dominant_with_approach_bass",
                 "Augmented upper structure functions as V+ of the target while the slash bass descends chromatically into that target",
@@ -324,20 +330,31 @@ pub(crate) fn analyze_blackadder(
         TritoneSpelling::FlatFifth => "b5",
         TritoneSpelling::SharpEleventh | TritoneSpelling::Ambiguous => "#11",
     };
+    let (dominant_bass, dominant_tritone, dominant_tension) =
+        match (dominant_function, falling_bass) {
+            (Some(BlackadderFunction::TritoneSubstitute), Some(root)) => (
+                root,
+                classify_tritone_spelling(chord, root, behavior),
+                "#11",
+            ),
+            _ => (canonical_bass, tritone_spelling, tension),
+        };
     readings.push(scored(
         interpretation(
-            canonical_bass,
+            dominant_bass,
             written_upper_root,
             canonical_upper_root,
-            BlackadderStructure::DominantNinthOmitThirdAndFifth { tritone_spelling },
+            BlackadderStructure::DominantNinthOmitThirdAndFifth {
+                tritone_spelling: dominant_tritone,
+            },
             dominant_function,
             Some(BlackadderOrigin::ChordScaleSonority),
-            Some(canonical_bass),
+            Some(dominant_bass),
             target_root,
             Some(BlackadderScale::LydianDominant),
             Vec::new(),
         ),
-        format!("{canonical_bass}7(9,{tension})"),
+        format!("{dominant_bass}7(9,{dominant_tension})"),
         root_override,
         bass_preference,
         0.0,
@@ -370,20 +387,28 @@ pub(crate) fn analyze_blackadder(
         });
     let halfdim_function = (halfdim_target.is_some() || relative_minor.is_some())
         .then_some(BlackadderFunction::Predominant);
+    // Its root is the root of a chord, not a note passing by: a fifth over the
+    // V it goes to (F# under B7), or else as the key names it (F#m7-5(9) in C
+    // even where the bass goes on down to F), never the name a semitone
+    // motion gives a passing bass (Gbm7-5(9)).
+    let halfdim_root = halfdim_target
+        .map(|target| spell_pitch_class(target.letter.shift(4), bass.pitch_class()))
+        .or(key_bass)
+        .unwrap_or(canonical_bass);
     readings.push(scored(
         interpretation(
-            canonical_bass,
+            halfdim_root,
             written_upper_root,
             canonical_upper_root,
             BlackadderStructure::HalfDiminishedAddNineOmitThird,
             halfdim_function,
             None,
-            Some(canonical_bass),
+            Some(halfdim_root),
             halfdim_target,
             Some(BlackadderScale::LocrianNaturalTwo),
             Vec::new(),
         ),
-        format!("{canonical_bass}m7-5(9)"),
+        format!("{halfdim_root}m7-5(9)"),
         root_override,
         bass_preference,
         if relative_minor.is_some() { 2.0 } else { 0.0 },
@@ -411,7 +436,7 @@ pub(crate) fn analyze_blackadder(
     });
     readings.push(scored(
         interpretation(
-            canonical_bass,
+            augmented_seventh_bass,
             written_upper_root,
             canonical_upper_root,
             BlackadderStructure::AugmentedSeventhThirdInversion,
@@ -627,7 +652,8 @@ pub(crate) fn analyze_blackadder(
     // 11. Preserve the pre-existing rootless dominant interpretation as an
     // additional candidate, but never let it replace the canonical bass-rooted
     // Blackadder analyses.  It is generated only when its inferred root really
-    // resolves to the following tonic-like chord.
+    // resolves to the following tonic-like chord.  Its bass is that
+    // dominant's third and named so (F# of D7), whatever the bass's own motion.
     if let Some(next) = context.next_chord {
         // The root a major third below the bass, named as the V of the chord
         // it resolves to (Bb over Abaug/D before Eb): naming it from the
@@ -639,9 +665,10 @@ pub(crate) fn analyze_blackadder(
         let target_supports_dominant_motion =
             structure::is_tonic_for(next, behavior) || structure::is_dominant_for(next, behavior);
         if distance == 5 && target_supports_dominant_motion {
+            let third = spell_chord_tone(dominant, 4);
             readings.push(scored(
                 interpretation(
-                    canonical_bass,
+                    third,
                     written_upper_root,
                     canonical_upper_root,
                     BlackadderStructure::RootlessDominantThirdInBass,
@@ -652,7 +679,7 @@ pub(crate) fn analyze_blackadder(
                     Some(BlackadderScale::LydianDominant),
                     Vec::new(),
                 ),
-                format!("{dominant}7(9,#11)/{canonical_bass}"),
+                format!("{dominant}7(9,#11)/{third}"),
                 root_override,
                 bass_preference,
                 0.0,
@@ -673,9 +700,10 @@ pub(crate) fn analyze_blackadder(
         {
             let dominant = spell_pitch_class(tonic.letter.shift(1), tonic.pitch_class().offset(2));
             let target = spell_pitch_class(tonic.letter.shift(4), tonic.pitch_class().offset(7));
+            let third = spell_chord_tone(dominant, 4);
             readings.push(scored(
                 interpretation(
-                    canonical_bass,
+                    third,
                     written_upper_root,
                     canonical_upper_root,
                     BlackadderStructure::RootlessDominantThirdInBass,
@@ -686,7 +714,7 @@ pub(crate) fn analyze_blackadder(
                     Some(BlackadderScale::LydianDominant),
                     Vec::new(),
                 ),
-                format!("{dominant}7(9,#11)/{canonical_bass}"),
+                format!("{dominant}7(9,#11)/{third}"),
                 root_override,
                 bass_preference,
                 0.0,
@@ -700,9 +728,10 @@ pub(crate) fn analyze_blackadder(
     // (D7(9,#11)/F# to Em7 in G), heard as deceptive: the notes are the same.
     if let Some((tonic, _)) = relative_minor {
         let dominant = spell_pitch_class(tonic.letter.shift(4), tonic.pitch_class().offset(7));
+        let third = spell_chord_tone(dominant, 4);
         readings.push(scored(
             interpretation(
-                canonical_bass,
+                third,
                 written_upper_root,
                 canonical_upper_root,
                 BlackadderStructure::RootlessDominantThirdInBass,
@@ -713,7 +742,7 @@ pub(crate) fn analyze_blackadder(
                 Some(BlackadderScale::LydianDominant),
                 Vec::new(),
             ),
-            format!("{dominant}7(9,#11)/{canonical_bass}"),
+            format!("{dominant}7(9,#11)/{third}"),
             root_override,
             bass_preference,
             1.0,
@@ -1019,6 +1048,26 @@ fn spelled_upper_tones(chord: &ParsedChord, behavior: BehaviorProfile) -> Vec<Sp
 
 fn diatonic_distance(note: NoteLetter, reference: NoteLetter) -> usize {
     (note.index() + NoteLetter::ALL.len() - reference.index()) % NoteLetter::ALL.len()
+}
+
+/// A note as the key names it: the degree it is or borrows (bIII, bVI, bVII),
+/// else on the side the key's own accidentals are.
+fn key_name(note: SpelledNote, tonic: Option<SpelledNote>) -> Option<SpelledNote> {
+    let tonic = tonic?;
+    Some(diatonic_or_borrowed_note(note, tonic).unwrap_or_else(|| {
+        name_of_pitch_class(note.pitch_class(), target_accidental_preference(tonic))
+    }))
+}
+
+/// A bass a semitone over the next root, named on the letter above it (Cb
+/// falling to Bb), as the root of a subV or a chromatic upper neighbor is.
+fn falling_neighbor_name(
+    bass: SpelledNote,
+    next_chord: Option<&ParsedChord>,
+) -> Option<SpelledNote> {
+    let next = next_chord?;
+    (semitone_distance(next.root, bass) == 11)
+        .then(|| spell_pitch_class(next.root.letter.shift(1), bass.pitch_class()))
 }
 
 fn bass_preference_from_resolution(

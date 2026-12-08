@@ -1674,8 +1674,9 @@ fn augmented_dominant_with_approach_bass_outranks_tritone_substitute() {
     let display = romanizer.display_progression(&progression);
     let paths = romanizer.analyze_top_k_interpretations(&progression, 3);
 
-    assert_eq!(result[1].normalized_symbol, "Caug/F#");
-    assert_eq!(display[1].combined_label, "Caug/F# [Iaug/#IV|V+/IV]");
+    // the bass passes down 5 b5 4, named Gb as the subV reading names it
+    assert_eq!(result[1].normalized_symbol, "Caug/Gb");
+    assert_eq!(display[1].combined_label, "Caug/Gb [Iaug/bV|V+/IV]");
     let reading = paths[0].selections[1].blackadder.as_ref().unwrap();
     assert_eq!(
         reading.structure,
@@ -1689,7 +1690,7 @@ fn augmented_dominant_with_approach_bass_outranks_tritone_substitute() {
         reading.origin,
         Some(BlackadderOrigin::UpperStructureWithIndependentBass)
     );
-    assert_eq!(reading.canonical_bass, SpelledNote::parse("F#").unwrap());
+    assert_eq!(reading.canonical_bass, SpelledNote::parse("Gb").unwrap());
     assert_eq!(
         reading.effective_root,
         Some(SpelledNote::parse("C").unwrap())
@@ -2197,4 +2198,186 @@ fn a_diminished_chord_is_named_from_the_note_it_leads_to() {
             "{symbols:?} in {key}"
         );
     }
+}
+
+/// The display of one chord of a progression: its theoretical symbol, its
+/// degree and its function.
+fn shown(key: &str, symbols: &[&str], index: usize) -> (String, String, Option<String>) {
+    let progression: Vec<_> = symbols.iter().map(|s| item(s)).collect();
+    let display = Romanizer::new(key)
+        .unwrap()
+        .display_progression(&progression);
+    let chord = display
+        .into_iter()
+        .find(|chord| chord.event_index == index)
+        .unwrap();
+    (
+        chord.theoretical_symbol,
+        chord.global_label,
+        chord.function_label,
+    )
+}
+
+#[test]
+fn a_blackadder_subv_is_named_on_the_letter_above_its_target() {
+    // Faug/B Bb in Bb was #I7(9,b5): a flat preference has no flat name for
+    // B.  The root of a subV is the bII of its target, on the next letter.
+    for (key, symbols, symbol, degree, function) in [
+        (
+            "Bb",
+            vec!["Cm7", "Faug/B", "Bb"],
+            "Faug/Cb",
+            "bII7(9,#11)",
+            "subV/I",
+        ),
+        (
+            "C",
+            vec!["Dm7", "Gaug/C#", "C"],
+            "Gaug/Db",
+            "bII7(9,#11)",
+            "subV/I",
+        ),
+        (
+            "F",
+            vec!["Gm7", "Caug/F#", "F"],
+            "Caug/Gb",
+            "bII7(9,#11)",
+            "subV/I",
+        ),
+        (
+            "Db",
+            vec!["Ebm7", "Abaug/D", "Db"],
+            "Abaug/Ebb",
+            "bII7(9,#11)",
+            "subV/I",
+        ),
+        (
+            "C",
+            vec!["Em7-5", "Caug/A#", "Am7"],
+            "Eaug/Bb",
+            "bVII7(9,#11)",
+            "subV/vi",
+        ),
+        (
+            "Ab",
+            vec!["Cm7", "Faug/B", "Bbm7"],
+            "Faug/Cb",
+            "bIII7(9,#11)",
+            "subV/ii",
+        ),
+        (
+            "G",
+            vec!["Em7", "Gaug/C#", "C"],
+            "Gaug/Db",
+            "bV7(9,#11)",
+            "subV/IV",
+        ),
+        // of a dominant too
+        (
+            "C",
+            vec!["Dm7", "Gaug/C#", "C7", "FM7"],
+            "Gaug/Db",
+            "bII7(9,#11)",
+            "subV/I",
+        ),
+    ] {
+        let (theoretical, global, functional) = shown(key, &symbols, 1);
+        assert_eq!(
+            (theoretical.as_str(), global.as_str(), functional.as_deref()),
+            (symbol, degree, Some(function)),
+            "{symbols:?} in {key}"
+        );
+    }
+}
+
+#[test]
+fn an_approach_bass_under_v_plus_falls_on_the_flat_fifth() {
+    // I Iaug/bV IV: the bass passes down 5 b5 4.
+    for (key, symbols, symbol, degree) in [
+        ("C", vec!["C", "Caug/F#", "FM7"], "Caug/Gb", "Iaug/bV"),
+        ("G", vec!["G", "Gaug/C#", "CM7"], "Gaug/Db", "Iaug/bV"),
+        ("F", vec!["F/C", "Faug/B", "BbM7"], "Faug/Cb", "Iaug/bV"),
+        ("E", vec!["E", "Eaug/A#", "AM7"], "Eaug/Bb", "Iaug/bV"),
+    ] {
+        let (theoretical, global, functional) = shown(key, &symbols, 1);
+        assert_eq!(
+            (theoretical.as_str(), global.as_str(), functional.as_deref()),
+            (symbol, degree, Some("V+/IV")),
+            "{symbols:?} in {key}"
+        );
+    }
+}
+
+#[test]
+fn a_blackadder_bass_keeps_the_name_its_own_chord_gives_it() {
+    // F# is the third of D7 and the root of F#m7-5: those readings keep it
+    // sharp, beside the Gb of a subV or of a bass passing down to F.
+    for (key, symbols, symbol, degree, function) in [
+        (
+            "C",
+            vec!["C", "Caug/Gb", "G7"],
+            "Caug/F#",
+            "II7(9,#11)/#IV",
+            "V/V",
+        ),
+        (
+            "C",
+            vec!["Am7", "Caug/Gb", "Dm7", "G7"],
+            "Caug/F#",
+            "II7(9,#11)/#IV",
+            "V/V",
+        ),
+        (
+            "C",
+            vec!["Am7", "Caug/Gb", "B7"],
+            "Caug/F#",
+            "#IVm7-5(9)",
+            "PD",
+        ),
+        (
+            "G",
+            vec!["CM7", "Caug/Gb", "Em7"],
+            "Caug/F#",
+            "VIIm7-5(9)",
+            "PD",
+        ),
+        // the third of V/V in B is E#, where a sharp preference wrote F (bV)
+        (
+            "B",
+            vec!["B", "Baug/F", "F#7"],
+            "Baug/E#",
+            "II7(9,#11)/#IV",
+            "V/V",
+        ),
+        // the root of a iiø a fifth over its V: B under E7, not Cb
+        (
+            "A",
+            vec!["Fm7", "Faug/B", "E7"],
+            "Faug/B",
+            "IIm7-5(9)",
+            "PD",
+        ),
+    ] {
+        let (theoretical, global, functional) = shown(key, &symbols, 1);
+        assert_eq!(
+            (theoretical.as_str(), global.as_str(), functional.as_deref()),
+            (symbol, degree, Some(function)),
+            "{symbols:?} in {key}"
+        );
+    }
+
+    // where the bass passes down to F, the same notes read as F#m7-5(9) or
+    // as the subV of F keep their own names among the candidates
+    let progression = [item("C"), item("Caug/F#"), item("FM7")];
+    let result = Romanizer::new("C")
+        .unwrap()
+        .annotate_progression(&progression);
+    let alters: Vec<_> = result[1]
+        .hybrid_candidates
+        .iter()
+        .filter_map(|candidate| candidate.analysis.alter.as_deref())
+        .collect();
+    assert!(alters.contains(&"F#m7-5(9)"), "{alters:?}");
+    assert!(alters.contains(&"Gb7(9,#11)"), "{alters:?}");
+    assert!(!alters.contains(&"Gbm7-5(9)"), "{alters:?}");
 }
