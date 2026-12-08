@@ -9,11 +9,15 @@
 use crate::analysis::ScoreEvidence;
 use crate::analysis::blackadder::{
     BlackadderContext, BlackadderFunction, BlackadderInterpretation, BlackadderStructure,
-    analyze_blackadder, transition_score,
+    analyze_blackadder, bass_preference_from_resolution as blackadder_bass_preference, named_bass,
+    transition_score,
 };
 use crate::domain::{ParsedChord, QualityClass, SpelledNote};
 use crate::profile::BehaviorProfile;
-use crate::speller::{name_of_pitch_class, semitone_distance, spell_pitch_class};
+use crate::speller::{
+    diatonic_or_borrowed_note, name_of_pitch_class, semitone_distance, spell_chord_tone,
+    spell_pitch_class,
+};
 use crate::structure;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -25,6 +29,12 @@ pub enum HybridKind {
     HalfDiminishedNine,
     SusFourNine,
     SusFourSevenFlatNine,
+    /// An augmented triad a minor third over the bass: the bass's mM7
+    /// (Caug/A is AmM7, the line cliche's i-iM7).
+    MinorMajorSeventh,
+    /// An augmented triad a semitone over the bass: an augM7 with its
+    /// seventh in the bass (Caug/B is CaugM7/B).
+    AugmentedMajorSeventhInversion,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -58,6 +68,8 @@ impl HybridKind {
             Self::HalfDiminishedNine => "halfdim9",
             Self::SusFourNine => "9sus4",
             Self::SusFourSevenFlatNine => "7sus4(b9)",
+            Self::MinorMajorSeventh => "mM7",
+            Self::AugmentedMajorSeventhInversion => "augM7_third_inversion",
         }
     }
 }
@@ -74,6 +86,9 @@ pub struct HybridAnalysis {
     pub alter: Option<String>,
     pub bass_preference: Option<bool>,
     pub root_override: Option<SpelledNote>,
+    /// The slash bass as this reading names it (Fb under Bbaug before Eb, the
+    /// bII of a subV), where the reading decides it.
+    pub bass_name: Option<SpelledNote>,
     pub kind: HybridKind,
     pub slash_classification: SlashClassification,
     pub effective_root: Option<SpelledNote>,
@@ -100,6 +115,7 @@ impl Default for HybridAnalysis {
             alter: None,
             bass_preference: None,
             root_override: None,
+            bass_name: None,
             kind: HybridKind::None,
             slash_classification: SlashClassification::None,
             effective_root: None,
@@ -282,6 +298,9 @@ impl ChordInterpreter {
         context: BlackadderContext<'_>,
     ) -> Vec<HybridCandidate> {
         if self.behavior == BehaviorProfile::StrictV1 {
+            if let Some(candidate) = seventh_over_bass(chord, context) {
+                return vec![candidate];
+            }
             return analyze_blackadder(chord, context, self.behavior)
                 .into_iter()
                 .map(|reading| {
@@ -324,6 +343,8 @@ impl ChordInterpreter {
                             alter: Some(reading.alter),
                             bass_preference: reading.bass_preference,
                             root_override: reading.root_override,
+                            // named by its reading, `blackadder.canonical_bass`
+                            bass_name: None,
                             kind,
                             slash_classification: SlashClassification::Hybrid(kind),
                             effective_root: reading.interpretation.effective_root,
@@ -420,6 +441,7 @@ impl ChordInterpreter {
                 alter: Some(alter),
                 bass_preference,
                 root_override,
+                bass_name: None,
                 kind,
                 slash_classification: SlashClassification::Hybrid(kind),
                 effective_root: Some(effective_root),
@@ -469,6 +491,7 @@ impl ChordInterpreter {
                 alter: Some(format!("{bass_fixed}m7-5(9)")),
                 bass_preference: None,
                 root_override: None,
+                bass_name: None,
                 kind: HybridKind::HalfDiminishedNine,
                 slash_classification: SlashClassification::Hybrid(HybridKind::HalfDiminishedNine),
                 effective_root: Some(bass_fixed),
@@ -553,6 +576,86 @@ impl ChordInterpreter {
                     transition_score(reading, next_chord, tonic, self.behavior)
                 })
     }
+}
+
+/// The two other augmented triads over a bass that is not their own, read as
+/// the seventh chord their four notes make (the Blackadder shape, a whole step
+/// over the bass, has its own module):
+///
+/// - a minor third over it: the bass's mM7 (Caug/A, A C E G#: AmM7);
+/// - a semitone over it: an augM7 with its seventh in the bass (Caug/B,
+///   CaugM7/B).
+///
+/// Their notes name these chords whatever comes next, so one candidate is
+/// given, its upper triad spelled from the chord's root (G#aug/F is FmM7, its
+/// triad written Abaug).
+fn seventh_over_bass(
+    chord: &ParsedChord,
+    context: BlackadderContext<'_>,
+) -> Option<HybridCandidate> {
+    let written_bass = chord.bass?;
+    let bass_pc = written_bass.pitch_class();
+    let relative: std::collections::HashSet<u8> = structure::aug_triad_pitch_classes(chord.root)
+        .into_iter()
+        .map(|pitch| pitch.distance_from(bass_pc))
+        .collect();
+    let bass = named_bass(written_bass, context);
+    let (kind, root, bass, alter, effective_root, rule_id, explanation) = if relative
+        == std::collections::HashSet::from([3, 7, 11])
+    {
+        let third = spell_pitch_class(bass.letter.shift(2), bass_pc.offset(3));
+        (
+            HybridKind::MinorMajorSeventh,
+            third,
+            bass,
+            format!("{bass}mM7"),
+            bass,
+            "builtin.hybrid.minor_major_seventh",
+            "An augmented triad a minor third over the bass makes the bass's minor-major seventh",
+        )
+    } else if relative == std::collections::HashSet::from([1, 5, 9]) {
+        // Here the bass is the chord's seventh and named as that: the root
+        // as the key names it, or as written, and the seventh a letter below
+        // (AbaugM7/G before Gb, not the Abb a falling bass would give, under
+        // a root then on Bbbb).
+        let written_root = [0, 4, 8]
+            .into_iter()
+            .map(|semitones| spell_chord_tone(chord.root, semitones))
+            .find(|note| note.pitch_class() == bass_pc.offset(1))?;
+        let root = context
+            .tonic
+            .and_then(|tonic| diatonic_or_borrowed_note(written_root, tonic))
+            .unwrap_or(written_root);
+        let bass = spell_pitch_class(root.letter.shift(6), bass_pc);
+        (
+            HybridKind::AugmentedMajorSeventhInversion,
+            root,
+            bass,
+            format!("{root}augM7/{bass}"),
+            root,
+            "builtin.hybrid.augmented_major_seventh_inversion",
+            "An augmented triad a semitone over the bass makes an augM7 with its seventh in the bass",
+        )
+    } else {
+        return None;
+    };
+    Some(HybridCandidate {
+        analysis: HybridAnalysis {
+            is_hybrid: true,
+            alter: Some(alter),
+            bass_preference: blackadder_bass_preference(written_bass, context.next_chord),
+            root_override: (chord.root != root).then_some(root),
+            bass_name: Some(bass),
+            kind,
+            slash_classification: SlashClassification::Hybrid(kind),
+            effective_root: Some(effective_root),
+            functional_role: None,
+            blackadder: None,
+        },
+        intrinsic_score: 0.5,
+        rule_id: rule_id.to_owned(),
+        evidence: vec![ScoreEvidence::new(rule_id, 0.5, explanation)],
+    })
 }
 
 fn hybrid_candidate(

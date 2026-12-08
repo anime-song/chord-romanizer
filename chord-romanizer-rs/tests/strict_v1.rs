@@ -2380,6 +2380,10 @@ fn a_blackadder_bass_keeps_the_name_its_own_chord_gives_it() {
     assert!(alters.contains(&"F#m7-5(9)"), "{alters:?}");
     assert!(alters.contains(&"Gb7(9,#11)"), "{alters:?}");
     assert!(!alters.contains(&"Gbm7-5(9)"), "{alters:?}");
+    // and the dominant over its third, though nothing here resolves it
+    assert!(alters.contains(&"D7(9,#11)/F#"), "{alters:?}");
+    let (_, global, _) = shown("C", &["C", "Caug/F#", "FM7"], 1);
+    assert_eq!(global, "Iaug/bV");
 }
 
 #[test]

@@ -123,3 +123,26 @@ def test_blackadder_successions(tonic, progression, expected):
     display = Romanizer.strict(tonic).display_progression(progression)
 
     assert [chord.function_label for chord in display[: len(expected)]] == expected
+
+
+@pytest.mark.parametrize(
+    ("tonic", "progression", "index", "symbol", "degree"),
+    [
+        # An augmented triad a minor third over the bass is the bass's mM7
+        # (the line cliche), one a semitone over it an augM7 over its seventh.
+        ("C", ["Am", "Caug/A", "Am7", "Am6"], 1, "Caug/A", "VImM7"),
+        ("C", ["Am", "Eaug/A", "Am7"], 1, "Caug/A", "VImM7"),
+        ("F", ["Fm", "G#aug/F", "Fm7"], 1, "Abaug/F", "ImM7"),
+        ("C", ["C", "Caug/B", "Am"], 1, "Caug/B", "IaugM7/VII"),
+        ("C", ["C", "G#aug/B", "Am"], 1, "Caug/B", "IaugM7/VII"),
+        # its bass named from where it moves: Eb falls to D
+        ("D", ["Gm7", "Bbaug/D#", "D"], 1, "Gbaug/Eb", "bIImM7"),
+    ],
+)
+def test_augmented_triads_over_a_bass_are_named_as_the_chords_they_make(
+    tonic, progression, index, symbol, degree
+):
+    shown = Romanizer.strict(tonic).display_progression(progression)[index]
+
+    assert shown.theoretical_symbol == symbol
+    assert shown.global_label == degree

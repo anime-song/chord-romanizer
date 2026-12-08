@@ -806,6 +806,36 @@ pub(crate) fn analyze_blackadder(
         ));
     }
 
+    // 14. Where nothing above settles a dominant over its third, the notes
+    // still make one (Caug/F#: D7(9,#11)/F#, its seventh, ninth and #11 over
+    // the third): kept low, beside the half-diminished chord on the bass.
+    if !readings.iter().any(|reading| {
+        reading.interpretation.structure == BlackadderStructure::RootlessDominantThirdInBass
+    }) {
+        let third = key_bass.unwrap_or(canonical_bass);
+        let dominant = spell_pitch_class(third.letter.shift(5), third.pitch_class().offset(8));
+        readings.push(scored(
+            interpretation(
+                third,
+                written_upper_root,
+                canonical_upper_root,
+                BlackadderStructure::RootlessDominantThirdInBass,
+                None,
+                None,
+                Some(dominant),
+                None,
+                Some(BlackadderScale::LydianDominant),
+                Vec::new(),
+            ),
+            format!("{dominant}7(9,#11)/{third}"),
+            root_override,
+            bass_preference,
+            -0.25,
+            "builtin.blackadder.structure.rootless_dominant_unresolved",
+            "The same notes make a dominant over its third, though nothing here resolves it",
+        ));
+    }
+
     classify_readings(&mut readings, context);
     if repeated_augmented_upper {
         for reading in &mut readings {
@@ -848,6 +878,32 @@ pub(crate) fn analyze_blackadder(
     rank_unresolved_fallbacks(&mut readings);
 
     readings
+}
+
+/// The name of a bass under an augmented triad that is not a Blackadder,
+/// from where it moves and the key.
+///
+/// A bass a semitone from the chord it moves to is named from that chord's
+/// root: the step above it when it falls, the step below when it rises (D
+/// under Eb).  Otherwise it is named as the key names its notes, a note the
+/// key has or borrows as that degree, and a semitone over the tonic as its
+/// bII.
+pub(crate) fn named_bass(bass: SpelledNote, context: BlackadderContext<'_>) -> SpelledNote {
+    let bass_preference = bass_preference_from_resolution(bass, context.next_chord);
+    match (bass_preference, context.next_chord, context.tonic) {
+        (Some(rises), Some(next), _) => spell_pitch_class(
+            next.root.letter.shift(if rises { 6 } else { 1 }),
+            bass.pitch_class(),
+        ),
+        (None, _, Some(tonic)) => diatonic_or_borrowed_note(bass, tonic).unwrap_or_else(|| {
+            if semitone_distance(bass, tonic) == 1 {
+                spell_pitch_class(tonic.letter.shift(1), bass.pitch_class())
+            } else {
+                name_of_pitch_class(bass.pitch_class(), target_accidental_preference(tonic))
+            }
+        }),
+        _ => name_of_pitch_class(bass.pitch_class(), bass_preference),
+    }
 }
 
 /// Candidate-specific transition evidence used by both 1-best metadata and the
@@ -908,8 +964,10 @@ pub(crate) fn transition_evidence(
         )];
     }
 
-    // V/V moves to the ii of its own root on the way to V.
+    // V/V moves to the ii of its own root on the way to V (not the reading
+    // kept without a function, which nothing here was found to resolve).
     if interpretation.structure == BlackadderStructure::RootlessDominantThirdInBass
+        && interpretation.function.is_some()
         && next.quality_parsed.class == QualityClass::Minor
         && interpretation
             .effective_root
@@ -1238,7 +1296,7 @@ fn falling_neighbor_name(
         .then(|| spell_pitch_class(next.root.letter.shift(1), bass.pitch_class()))
 }
 
-fn bass_preference_from_resolution(
+pub(crate) fn bass_preference_from_resolution(
     bass: SpelledNote,
     next_chord: Option<&ParsedChord>,
 ) -> Option<bool> {

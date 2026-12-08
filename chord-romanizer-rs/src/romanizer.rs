@@ -526,6 +526,13 @@ impl Romanizer {
                 // bII of a subV of Bb, where a flat preference alone keeps B;
                 // F#, the third of D7, beside the Gb of a subV of F.
                 named
+            } else if let Some(named) = analysis
+                .bass_name
+                .filter(|named| named.pitch_class() == bass.pitch_class())
+            {
+                // the bass as the reading of another augmented triad over a
+                // bass names it (Caug/A as AmM7)
+                named
             } else if analysis.bass_preference.is_some() {
                 name_of_pitch_class(bass.pitch_class(), analysis.bass_preference)
             } else if let Some(paired_flat_bass) = paired_flat_bass {
