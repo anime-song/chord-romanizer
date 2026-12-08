@@ -185,6 +185,18 @@ pub(crate) fn analyze_blackadder(
     if !has_exact_blackadder_shape(chord, bass) {
         return Vec::new();
     }
+    // A Blackadder next is heard from its bass, where the chord it can be has
+    // its root; its written augmented root is only the name of the triad.
+    let next_blackadder = context.next_chord.and_then(blackadder_bass);
+    let next_on_bass = next_blackadder.zip(context.next_chord).map(|(root, next)| {
+        let mut next = next.clone();
+        next.root = root;
+        next
+    });
+    let context = BlackadderContext {
+        next_chord: next_on_bass.as_ref().or(context.next_chord),
+        ..context
+    };
 
     let bass_preference = bass_preference_from_resolution(bass, context.next_chord);
     // The bass as the key names it: Eb in Ab, not the D# of a sharp default,
@@ -324,8 +336,13 @@ pub(crate) fn analyze_blackadder(
     // 3. A bass-rooted dominant-tension structure is always algebraically
     // possible.  Its more specific function is inferred from root motion, but
     // the score for that motion is attached to a lattice edge, not here.
-    let (dominant_function, target_root) =
-        dominant_function_from_next(canonical_bass, context.tonic, context.next_chord, behavior);
+    let (dominant_function, target_root) = dominant_function_from_next(
+        canonical_bass,
+        context.tonic,
+        context.next_chord,
+        next_blackadder,
+        behavior,
+    );
     let tension = match tritone_spelling {
         TritoneSpelling::FlatFifth => "b5",
         TritoneSpelling::SharpEleventh | TritoneSpelling::Ambiguous => "#11",
@@ -458,11 +475,22 @@ pub(crate) fn analyze_blackadder(
     // 6. Every exact set belongs to one whole-tone collection, so membership
     // alone is weak evidence.  Melody or neighboring voicings can later turn
     // this into a strong chord-scale interpretation.
+    // A Blackadder a whole tone from the one before or after it is in the
+    // same collection, and the two move within it (F#@ E@ D@): that succession
+    // is the whole-tone context itself, written in the chord symbols.
+    let whole_tone_succession = context
+        .previous_chord
+        .and_then(blackadder_bass)
+        .into_iter()
+        .chain(next_blackadder)
+        .any(|other| matches!(semitone_distance(other, bass), 2 | 10));
+    let observed_whole_tone = context
+        .observations
+        .and_then(|observations| observations.whole_tone_context);
+    let whole_tone_from_succession = observed_whole_tone.is_none() && whole_tone_succession;
     let mut whole_tone_requirements = vec![BlackadderObservationKind::MelodicScaleContext];
     let whole_tone_score = observation_score(
-        context
-            .observations
-            .and_then(|observations| observations.whole_tone_context),
+        observed_whole_tone.or(whole_tone_succession.then_some(true)),
         &mut whole_tone_requirements,
         BlackadderObservationKind::MelodicScaleContext,
         -0.5,
@@ -486,8 +514,16 @@ pub(crate) fn analyze_blackadder(
         root_override,
         bass_preference,
         whole_tone_score,
-        "builtin.blackadder.structure.whole_tone",
-        "Blackadder core is a subset of one whole-tone collection",
+        if whole_tone_from_succession {
+            "builtin.blackadder.structure.whole_tone.succession"
+        } else {
+            "builtin.blackadder.structure.whole_tone"
+        },
+        if whole_tone_from_succession {
+            "A Blackadder a whole tone away moves with it in the same whole-tone collection"
+        } else {
+            "Blackadder core is a subset of one whole-tone collection"
+        },
     ));
 
     // 7. SDm is key-relative rather than a local chord shape.  A pitch-class
@@ -499,30 +535,42 @@ pub(crate) fn analyze_blackadder(
     if let Some(tonic) = context.tonic {
         if blackadder_pitch_classes(canonical_bass).contains(&tonic.pitch_class().offset(8))
             && (semitone_distance(bass, tonic) == 10
-                || context
-                    .next_chord
-                    .is_some_and(|next| subdominant_minor_goes_to(next, tonic)))
+                || context.next_chord.is_some_and(|next| {
+                    subdominant_minor_goes_to(next, tonic)
+                        // a Blackadder is not the I or iii, but on V it is V
+                        && next_blackadder
+                            .is_none_or(|next_bass| semitone_distance(next_bass, tonic) == 7)
+                }))
         {
             let target = context
                 .next_chord
-                .filter(|next| next.root.pitch_class() == tonic.pitch_class())
+                .filter(|next| {
+                    next_blackadder.is_none() && next.root.pitch_class() == tonic.pitch_class()
+                })
                 .map(|next| next.root);
             let exact_flat_six = contains_spelled_flat_six(chord, bass, tonic, behavior);
             let score = if exact_flat_six { 1.0 } else { 0.35 };
+            // SDm is borrowed from the parallel minor, and its notes are the
+            // key's: bVII, not the #VI a rising bass would give it.
+            let sdm_bass = key_bass.unwrap_or(canonical_bass);
+            let sdm_tension = match classify_tritone_spelling(chord, sdm_bass, behavior) {
+                TritoneSpelling::FlatFifth => "b5",
+                TritoneSpelling::SharpEleventh | TritoneSpelling::Ambiguous => "#11",
+            };
             readings.push(scored(
                 interpretation(
-                    canonical_bass,
+                    sdm_bass,
                     written_upper_root,
                     canonical_upper_root,
                     BlackadderStructure::AugmentedTriadOverBass,
                     Some(BlackadderFunction::SubdominantMinor),
                     Some(BlackadderOrigin::ChordScaleSonority),
-                    Some(canonical_bass),
+                    Some(sdm_bass),
                     target,
                     None,
                     Vec::new(),
                 ),
-                format!("{canonical_bass}7(9,{tension})"),
+                format!("{sdm_bass}7(9,{sdm_tension})"),
                 root_override,
                 bass_preference,
                 score,
@@ -811,6 +859,14 @@ pub(crate) fn transition_evidence(
     tonic: SpelledNote,
     behavior: BehaviorProfile,
 ) -> Vec<ScoreEvidence> {
+    // another Blackadder is heard from its bass, as in `analyze_blackadder`
+    let next_blackadder = blackadder_bass(next);
+    let next_on_bass = next_blackadder.map(|root| {
+        let mut next = next.clone();
+        next.root = root;
+        next
+    });
+    let next = next_on_bass.as_ref().unwrap_or(next);
     let same_root = interpretation
         .effective_root
         .is_some_and(|root| root.pitch_class() == next.root.pitch_class());
@@ -921,6 +977,11 @@ pub(crate) fn transition_evidence(
                 .effective_root
                 .is_some_and(|root| semitone_distance(next.root, root) == 5)
                 && (structure::is_tonic_for(next, behavior)
+                    || (next_blackadder.is_some()
+                        && matches!(
+                            interpretation.structure,
+                            BlackadderStructure::DominantNinthOmitThirdAndFifth { .. }
+                        ))
                     || (matches!(
                         interpretation.structure,
                         BlackadderStructure::RootlessDominantThirdInBass
@@ -955,7 +1016,7 @@ pub(crate) fn transition_evidence(
             )
         }
         Some(BlackadderFunction::SubdominantMinor)
-            if next.root.pitch_class() == tonic.pitch_class() =>
+            if next_blackadder.is_none() && next.root.pitch_class() == tonic.pitch_class() =>
         {
             (
                 "builtin.blackadder.transition.sdm_to_tonic",
@@ -986,6 +1047,16 @@ pub(crate) fn transition_score(
     .into_iter()
     .map(|evidence| evidence.contribution)
     .sum()
+}
+
+/// The bass of a Blackadder, the root of the dominant it can be.
+pub(crate) fn blackadder_bass(chord: &ParsedChord) -> Option<SpelledNote> {
+    if chord.quality_parsed.class != QualityClass::Augmented {
+        return None;
+    }
+    chord
+        .bass
+        .filter(|bass| has_exact_blackadder_shape(chord, *bass))
 }
 
 pub(crate) fn has_exact_blackadder_shape(chord: &ParsedChord, bass: SpelledNote) -> bool {
@@ -1031,11 +1102,27 @@ fn dominant_function_from_next(
     bass: SpelledNote,
     tonic: Option<SpelledNote>,
     next: Option<&ParsedChord>,
+    next_blackadder: Option<SpelledNote>,
     behavior: BehaviorProfile,
 ) -> (Option<BlackadderFunction>, Option<SpelledNote>) {
     let Some(next) = next else {
         return (None, None);
     };
+    // Another Blackadder is a dominant on its own bass: one a fourth above is
+    // the next link of a chain of dominants (F@ Bb@ Eb@), and is named as the
+    // fourth of this one (Ab7 to Db, though Gaug/C# is written).
+    if let Some(next_bass) = next_blackadder {
+        if semitone_distance(next_bass, bass) != 5 {
+            return (None, None);
+        }
+        let target = spell_pitch_class(bass.letter.shift(3), next_bass.pitch_class());
+        let function = if tonic.is_some_and(|tonic| tonic.pitch_class() == target.pitch_class()) {
+            BlackadderFunction::Dominant
+        } else {
+            BlackadderFunction::SecondaryDominant
+        };
+        return (Some(function), Some(target));
+    }
     let distance = semitone_distance(next.root, bass);
     let function = match distance {
         // Of a dominant too (Gaug/Db C7 FM7), as the rootless reading allows.

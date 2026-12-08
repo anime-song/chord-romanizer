@@ -229,6 +229,12 @@ fn function_label(
             }
             Some(BlackadderFunction::SubdominantMinor) => Some("SDm".to_owned()),
             Some(BlackadderFunction::Predominant) => Some("PD".to_owned()),
+            // moving within one whole-tone collection, where that is observed
+            None if reading.structure == BlackadderStructure::WholeToneSubset
+                && reading.unresolved_observations.is_empty() =>
+            {
+                Some("WT".to_owned())
+            }
             None => None,
         };
     }

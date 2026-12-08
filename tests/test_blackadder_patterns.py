@@ -104,3 +104,22 @@ def test_unresolved_fallback_families_reach_semantic_top_five():
     assert any(reading.structure == "whole_tone_subset" for reading in readings)
     assert any(reading.origin == "split_voice_leading" for reading in readings)
     assert any(reading.origin == "incidental" for reading in readings)
+
+
+@pytest.mark.parametrize(
+    ("tonic", "progression", "expected"),
+    [
+        # a whole step apart: within one whole-tone collection
+        (
+            "C",
+            ["Daug/C", "Caug/Bb", "Bbaug/Ab", "G7", "C"],
+            ["WT", "WT", "subV/V"],
+        ),
+        # a fourth apart: a chain of dominants
+        ("C", ["Baug/A", "Eaug/D", "Aaug/G", "C"], ["V/II", "V/V", "V/I"]),
+    ],
+)
+def test_blackadder_successions(tonic, progression, expected):
+    display = Romanizer.strict(tonic).display_progression(progression)
+
+    assert [chord.function_label for chord in display[: len(expected)]] == expected

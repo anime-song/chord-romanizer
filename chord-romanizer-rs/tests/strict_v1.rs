@@ -2389,6 +2389,10 @@ fn a_blackadder_is_subdominant_minor_on_flat_seven_or_where_sdm_goes() {
         ("C", vec!["FM7", "Eaug/Bb", "Em7"]),
         ("D", vec!["GM7", "F#aug/C", "F#m7"]),
         ("C", vec!["Fm", "Eaug/Bb", "Dm7/G"]),
+        // named by the key, from which it is borrowed, not by a bass rising
+        // a semitone to the next (A# to B): bVII, not #VI7(9,b5)
+        ("C", vec!["C", "Eaug/A#", "Faug/B", "C"]),
+        ("F", vec!["Em7-5", "Aaug/Eb", "Eaug/Gb", "F"]),
     ] {
         let (_, global, function) = shown(key, &symbols, 1);
         assert_eq!(
@@ -2399,9 +2403,11 @@ fn a_blackadder_is_subdominant_minor_on_flat_seven_or_where_sdm_goes() {
     }
 
     // holding the flat sixth is not enough: from II or #IV to a chord SDm
-    // does not go to, it was SDm, and is left without a function
+    // does not go to, it was SDm, and is left without a function.  A
+    // Blackadder on I is not the tonic chord.
     for (key, symbols) in [
         ("C", vec!["C", "Abaug/D", "Am7"]),
+        ("C", vec!["C", "Abaug/D", "Daug/C"]),
         ("C", vec!["Am7", "Caug/F#", "Bm7-5"]),
         ("G", vec!["G", "Gaug/C#", "Am7"]),
     ] {
@@ -2461,5 +2467,143 @@ fn a_blackadder_held_into_a_chord_of_its_root_is_that_chord() {
     ] {
         let (_, global, _) = shown(key, &symbols, 1);
         assert_eq!(global, degree, "{symbols:?} in {key}");
+    }
+}
+
+#[test]
+fn blackadders_a_whole_tone_apart_move_in_one_whole_tone_collection() {
+    // Each is in the collection of the one beside it and the line moves
+    // inside that collection: the succession is the whole-tone context.  The
+    // last one still resolves as it would alone.
+    for (key, symbols, expected) in [
+        (
+            "C",
+            vec!["Daug/C", "Caug/Bb", "Bbaug/Ab", "G7", "C"],
+            vec![
+                ("I7(9,#11)", "WT"),
+                ("bVII7(9,#11)", "WT"),
+                ("bVI7(9,#11)", "subV/V"),
+            ],
+        ),
+        (
+            "G",
+            vec!["Caug/Bb", "Daug/C", "Eaug/D", "G"],
+            vec![
+                ("bIII7(9,#11)", "WT"),
+                ("IV7(9,#11)", "WT"),
+                ("V7(9,#11)", "V/I"),
+            ],
+        ),
+        (
+            "D",
+            vec!["Gaug/F", "Faug/Eb", "D"],
+            vec![("bIII7(9,#11)", "WT"), ("bII7(9,#11)", "subV/I")],
+        ),
+        (
+            "A",
+            vec!["Eaug/D", "Daug/C", "A"],
+            vec![("IV7(9,#11)", "WT"), ("bIII7(9,#11)", "WT")],
+        ),
+        (
+            "C",
+            vec!["Caug/Bb", "Daug/C", "G7", "C"],
+            vec![("bVII7(9,#11)", "WT"), ("IIaug7/I", "V+/V")],
+        ),
+    ] {
+        for (index, (degree, function)) in expected.into_iter().enumerate() {
+            let (_, global, functional) = shown(key, &symbols, index);
+            assert_eq!(
+                (global.as_str(), functional.as_deref()),
+                (degree, Some(function)),
+                "{symbols:?} in {key}, chord {index}"
+            );
+        }
+    }
+
+    // A Blackadder alone, a semitone from the next, or beside an augmented
+    // chord that is not a Blackadder has no whole-tone motion written
+    for (key, symbols) in [
+        ("C", vec!["Daug/C", "C"]),
+        ("C", vec!["Daug/C", "C#aug/B", "C"]),
+        ("C", vec!["Daug/C", "Caug", "Bb"]),
+        ("C", vec!["Eaug/D", "Gaug/F#"]),
+        // Eb/F holds the same whole step, but it is a sus chord, not an aug
+        ("C", vec!["Daug/C", "Eb/F", "Bb"]),
+    ] {
+        let (_, _, functional) = shown(key, &symbols, 0);
+        assert_ne!(functional.as_deref(), Some("WT"), "{symbols:?} in {key}");
+    }
+}
+
+#[test]
+fn blackadders_a_fourth_apart_are_a_chain_of_dominants() {
+    // Each is the dominant of the next one's bass: D7(9,#11) G7(9,#11) C.
+    // Alone the first of them was SDm (D F# G# C holds Ab) or had no
+    // function, because the root of the next was its upper augmented triad.
+    for (key, symbols, expected) in [
+        (
+            "C",
+            vec!["Eaug/D", "Aaug/G", "C"],
+            vec![("II7(9,#11)", "V/V"), ("V7(9,#11)", "V/I")],
+        ),
+        (
+            "C",
+            vec!["Baug/A", "Eaug/D", "Aaug/G", "C"],
+            vec![
+                ("VI7(9,#11)", "V/II"),
+                ("II7(9,#11)", "V/V"),
+                ("V7(9,#11)", "V/I"),
+            ],
+        ),
+        (
+            "F",
+            vec!["Eaug/D", "Aaug/G", "Daug/C", "F"],
+            vec![
+                ("VI7(9,#11)", "V/II"),
+                ("II7(9,#11)", "V/V"),
+                ("V7(9,#11)", "V/I"),
+            ],
+        ),
+        (
+            "Bb",
+            vec!["F#aug/E", "Baug/A", "Eaug/D", "Aaug/G", "Cm7", "F7", "Bb"],
+            vec![
+                ("#IV7(9,#11)", "V/VII"),
+                ("VII7(9,#11)", "V/III"),
+                ("III7(9,#11)", "V/VI"),
+                ("VI7(9,#11)", "V/ii"),
+            ],
+        ),
+        (
+            "G",
+            vec!["Daug/C", "Gaug/F", "Caug/Bb", "Eb"],
+            vec![
+                ("IV7(9,#11)", "V/bVII"),
+                ("bVII7(9,#11)", "V/bIII"),
+                ("bIII7(9,#11)", "V/bVI"),
+            ],
+        ),
+        // a target is named a fourth above its dominant, Ab7 to Db, though
+        // it is written over C#
+        (
+            "C",
+            vec!["Daug/Ab", "Gaug/C#", "C"],
+            vec![("bVI7(9,#11)", "V/bII"), ("bII7(9,#11)", "subV/I")],
+        ),
+        // the last link is the augmented dominant of the tonic: C7 G+7/F C
+        (
+            "C",
+            vec!["Daug/C", "Gaug/F", "C"],
+            vec![("I7(9,#11)", "V/IV"), ("Vaug7/IV", "V+/I")],
+        ),
+    ] {
+        for (index, (degree, function)) in expected.into_iter().enumerate() {
+            let (_, global, functional) = shown(key, &symbols, index);
+            assert_eq!(
+                (global.as_str(), functional.as_deref()),
+                (degree, Some(function)),
+                "{symbols:?} in {key}, chord {index}"
+            );
+        }
     }
 }

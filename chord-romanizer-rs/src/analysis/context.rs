@@ -10,7 +10,7 @@ use crate::analysis::ordinary::{HarmonyObservation, infer_ordinary_interpretatio
 use crate::analysis::{
     BlackadderContext, DominantRelation, HarmonicClassification, HarmonicInterpretation,
     HarmonicRole, HarmonicSource, InterpretationFamily, ScoreEvidence, TonalMode, TonalPerspective,
-    TonalScope, has_exact_blackadder_shape,
+    TonalScope, blackadder_bass, has_exact_blackadder_shape,
 };
 use crate::domain::{
     Degree, ParsedChord, ParsedSymbol, ProgressionItem, QualityClass, RomanDegree, SeventhQuality,
@@ -132,7 +132,9 @@ pub(crate) fn analyze_global_context(
         let contextual_next = if interpreter.behavior() == BehaviorProfile::StrictV1 {
             blackadder_prolongation_target(index, items, &nodes, &next_chord)
                 .or_else(|| past_passing_diminished(index, items, &nodes, &next_chord))
-                .or_else(|| effective_chord(next_chord[index]?, items, &nodes))
+                .or_else(|| {
+                    effective_chord(next_chord[index]?, items, &nodes, is_blackadder(chord))
+                })
         } else {
             None
         };
@@ -365,7 +367,9 @@ pub(crate) fn analyze_global_context(
                 )
                 .or_else(|| past_passing_diminished(index, items, &nodes, &next_chord))
                 .or_else(|| {
-                    next_chord[index].and_then(|next| effective_chord(next, items, &nodes))
+                    let from_blackadder = items[index].chord().is_some_and(is_blackadder);
+                    next_chord[index]
+                        .and_then(|next| effective_chord(next, items, &nodes, from_blackadder))
                 }),
             }
         };
@@ -456,10 +460,22 @@ fn effective_chord(
     index: usize,
     items: &[ProgressionItem],
     nodes: &[Option<AnalysisNode>],
+    from_blackadder: bool,
 ) -> Option<ParsedChord> {
     let mut chord = items[index].chord()?.clone();
+    // A Blackadder before a Blackadder hears it as written: which of its
+    // readings holds is for its own neighbors to decide, and the one before
+    // it moves to the whole set (a dominant on its bass, a neighbor in one
+    // whole-tone collection).
+    if from_blackadder && is_blackadder(&chord) {
+        return Some(chord);
+    }
     chord.root = nodes[index].as_ref()?.effective_root;
     Some(chord)
+}
+
+fn is_blackadder(chord: &ParsedChord) -> bool {
+    blackadder_bass(chord).is_some()
 }
 
 /// Look through one dominant only when it prolongs the same tonic target as a
@@ -489,7 +505,7 @@ fn blackadder_prolongation_target(
         return None;
     }
 
-    effective_chord(target_index, items, nodes)
+    effective_chord(target_index, items, nodes, false)
 }
 
 /// Look through one diminished chord that only carries a Blackadder's bass
@@ -515,7 +531,7 @@ fn past_passing_diminished(
         && semitone_distance(passing_bass, bass) == 11
         && target.quality == QualityClass::Minor
         && semitone_distance(target.effective_root, bass) == 10;
-    looks_through.then(|| effective_chord(target_index, items, nodes))?
+    looks_through.then(|| effective_chord(target_index, items, nodes, false))?
 }
 
 fn pre_analyze(

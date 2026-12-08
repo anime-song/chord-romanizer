@@ -263,6 +263,7 @@ events = romanizer.annotate_events(progression)
 | `subV/IV` | IVへ向かうtritone substitute |
 | `I/IV`, `i/vi` | 一時的な調でのtonic |
 | `SDm` | subdominant minor由来 |
+| `WT` | 全音音階の中を動く和音（全音で連なるBlackadder） |
 
 `Bm7 [ii7/IV|PD]`のように`|`がある場合、左側が具体的な度数、
 右側が機能または役割です。
@@ -296,6 +297,13 @@ major keyの`#ivm7-5`は、配置だけを根拠に`PD`とはしません。直�
 経過音なので、bassはsubVの読みと同じくGbと綴ります。同じ音でも
 `F#m7-5(9)`（B7へ）や`D7(9,#11)/F#`（G・Dm7へ）として読む場合は、
 その和音の音としてF#と綴ります。
+
+Blackadder（`Daug/C`のような、bassの上に全音・増4度・短7度を持つaug）が
+全音ずつ連なる`Daug/C → Caug/Bb → Bbaug/Ab → G7`では、隣どうしが同じ
+全音音階に属し、その中を動くので`F#aug/C [I7(9,#11)|WT]`、
+`Eaug/Bb [bVII7(9,#11)|WT]`と表示します。最後の`Daug/Ab`はG7へ解決する
+`subV/V`です。完全4度ずつ上がる`Baug/A → Eaug/D → Aaug/G → C`は、
+次のBlackadderのbassへのdominantの連鎖として`V/II`、`V/V`、`V/I`と読みます。
 
 ## StrictV1と旧バージョン互換
 
