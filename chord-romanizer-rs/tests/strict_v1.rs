@@ -2381,3 +2381,31 @@ fn a_blackadder_bass_keeps_the_name_its_own_chord_gives_it() {
     assert!(alters.contains(&"Gb7(9,#11)"), "{alters:?}");
     assert!(!alters.contains(&"Gbm7-5(9)"), "{alters:?}");
 }
+
+#[test]
+fn a_blackadder_is_subdominant_minor_on_flat_seven_or_where_sdm_goes() {
+    // bVII7(9,#11), IVmM7 over bVII, from IV to iii: IV IVm iii
+    for (key, symbols) in [
+        ("C", vec!["FM7", "Eaug/Bb", "Em7"]),
+        ("D", vec!["GM7", "F#aug/C", "F#m7"]),
+        ("C", vec!["Fm", "Eaug/Bb", "Dm7/G"]),
+    ] {
+        let (_, global, function) = shown(key, &symbols, 1);
+        assert_eq!(
+            (global.as_str(), function.as_deref()),
+            ("bVII7(9,#11)", Some("SDm")),
+            "{symbols:?} in {key}"
+        );
+    }
+
+    // holding the flat sixth is not enough: from II or #IV to a chord SDm
+    // does not go to, it was SDm, and is left without a function
+    for (key, symbols) in [
+        ("C", vec!["C", "Abaug/D", "Am7"]),
+        ("C", vec!["Am7", "Caug/F#", "Bm7-5"]),
+        ("G", vec!["G", "Gaug/C#", "Am7"]),
+    ] {
+        let (_, _, function) = shown(key, &symbols, 1);
+        assert_ne!(function.as_deref(), Some("SDm"), "{symbols:?} in {key}");
+    }
+}

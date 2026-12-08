@@ -493,9 +493,16 @@ pub(crate) fn analyze_blackadder(
     // 7. SDm is key-relative rather than a local chord shape.  A pitch-class
     // match to b6 creates a candidate; exact scale-degree spelling contributes
     // a small extra amount because it is stronger evidence than enharmonic
-    // equivalence alone.
+    // equivalence alone.  Holding b6 is not yet a function: the candidate
+    // needs the Blackadder's own place in the SDm family, on bVII (IVmM7 over
+    // bVII, Bb C E Ab in C), or a move SDm makes, to I, to V, or to iii.
     if let Some(tonic) = context.tonic {
-        if blackadder_pitch_classes(canonical_bass).contains(&tonic.pitch_class().offset(8)) {
+        if blackadder_pitch_classes(canonical_bass).contains(&tonic.pitch_class().offset(8))
+            && (semitone_distance(bass, tonic) == 10
+                || context
+                    .next_chord
+                    .is_some_and(|next| subdominant_minor_goes_to(next, tonic)))
+        {
             let target = context
                 .next_chord
                 .filter(|next| next.root.pitch_class() == tonic.pitch_class())
@@ -960,6 +967,18 @@ fn repeats_augmented_upper_structure(
     }
     structure::aug_triad_pitch_classes(previous.root)
         == structure::aug_triad_pitch_classes(chord.root)
+}
+
+/// Where subdominant minor goes: to the tonic, to the dominant (on its root or
+/// over its bass, IIm7/V), or to the iii that stands for the tonic.
+fn subdominant_minor_goes_to(next: &ParsedChord, tonic: SpelledNote) -> bool {
+    let root = semitone_distance(next.root, tonic);
+    root == 0
+        || root == 7
+        || next
+            .bass
+            .is_some_and(|bass| semitone_distance(bass, tonic) == 7)
+        || (root == 4 && next.quality_parsed.class == QualityClass::Minor)
 }
 
 fn blackadder_pitch_classes(bass: SpelledNote) -> [PitchClass; 4] {
