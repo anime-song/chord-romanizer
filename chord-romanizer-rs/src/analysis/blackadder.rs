@@ -811,6 +811,47 @@ pub(crate) fn transition_evidence(
     tonic: SpelledNote,
     behavior: BehaviorProfile,
 ) -> Vec<ScoreEvidence> {
+    let same_root = interpretation
+        .effective_root
+        .is_some_and(|root| root.pitch_class() == next.root.pitch_class());
+    // A dominant on the bass moves to the minor chord of its own root, the ii
+    // of the chord it leads to (B7(9,#11) Bm7 E7 A).
+    if matches!(
+        interpretation.structure,
+        BlackadderStructure::DominantNinthOmitThirdAndFifth { .. }
+    ) && interpretation.function.is_some()
+        && same_root
+        && next.quality_parsed.class == QualityClass::Minor
+    {
+        return vec![ScoreEvidence::new(
+            "builtin.blackadder.transition.dominant_before_its_minor",
+            6.0,
+            "Dominant moves to the minor chord of its own root, the ii of the chord it leads to",
+        )];
+    }
+    // Held into the plain chord of the same root, the Blackadder is that chord
+    // with tensions that resolve: the #11 of a dominant to its fifth
+    // (D7(9,#11) D7), the ninth of a half-diminished chord up to its minor
+    // third (F#m7-5(9) F#m7-5), as a suspension resolves on the same bass.
+    if same_root
+        && interpretation.function.is_none()
+        && match interpretation.structure {
+            BlackadderStructure::DominantNinthOmitThirdAndFifth { .. } => {
+                structure::is_dominant_for(next, behavior)
+            }
+            BlackadderStructure::HalfDiminishedAddNineOmitThird => {
+                next.quality_parsed.class == QualityClass::HalfDiminished
+            }
+            _ => false,
+        }
+    {
+        return vec![ScoreEvidence::new(
+            "builtin.blackadder.transition.same_root_resolution",
+            0.8,
+            "Tensions over the bass resolve into the plain chord of the same root",
+        )];
+    }
+
     // V/V moves to the ii of its own root on the way to V.
     if interpretation.structure == BlackadderStructure::RootlessDominantThirdInBass
         && next.quality_parsed.class == QualityClass::Minor
@@ -1011,6 +1052,18 @@ fn dominant_function_from_next(
             }
         }
         2 if structure::is_tonic_for(next, behavior) => Some(BlackadderFunction::BackdoorDominant),
+        // Into the minor chord of its own root (II7 IIm7 V7), that chord the ii
+        // of the one a fourth above, which this dominant leads to through it.
+        0 if next.quality_parsed.class == QualityClass::Minor => {
+            let target = spell_pitch_class(bass.letter.shift(3), bass.pitch_class().offset(5));
+            let function = if tonic.is_some_and(|tonic| tonic.pitch_class() == target.pitch_class())
+            {
+                BlackadderFunction::Dominant
+            } else {
+                BlackadderFunction::SecondaryDominant
+            };
+            return (Some(function), Some(target));
+        }
         _ => None,
     };
     (function, function.map(|_| next.root))

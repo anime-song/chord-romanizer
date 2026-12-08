@@ -2409,3 +2409,57 @@ fn a_blackadder_is_subdominant_minor_on_flat_seven_or_where_sdm_goes() {
         assert_ne!(function.as_deref(), Some("SDm"), "{symbols:?} in {key}");
     }
 }
+
+#[test]
+fn a_blackadder_held_into_a_chord_of_its_root_is_that_chord() {
+    // II7(9,#11) IIm7 V7 I: the dominant goes to the minor chord of its own
+    // root, the ii of the V it leads to, as the V/V over its third does.
+    for (key, symbols, degree, function) in [
+        (
+            "A",
+            vec!["D", "Aaug/B", "Bm7", "E7", "A"],
+            "II7(9,#11)",
+            "V/V",
+        ),
+        (
+            "F",
+            vec!["F", "C#aug/G", "Gm7", "C7", "F"],
+            "II7(9,#11)",
+            "V/V",
+        ),
+        (
+            "C",
+            vec!["Am7", "C#aug/G", "Gm7", "C7", "FM7"],
+            "V7(9,#11)",
+            "V/I",
+        ),
+    ] {
+        let (_, global, functional) = shown(key, &symbols, 1);
+        assert_eq!(
+            (global.as_str(), functional.as_deref()),
+            (degree, Some(function)),
+            "{symbols:?} in {key}"
+        );
+    }
+
+    // into the plain chord of its root: its tensions resolve
+    for (key, symbols, degree) in [
+        // the #11 of the dominant to its fifth
+        ("C", vec!["C", "G#aug/D", "D7", "G"], "II7(9,#11)"),
+        ("C", vec!["Dm7", "C#aug/G", "G7", "C"], "V7(9,#11)"),
+        // the ninth of the half-diminished chord up to its minor third
+        (
+            "C",
+            vec!["C", "Caug/F#", "F#m7-5", "B7", "Em"],
+            "#IVm7-5(9)",
+        ),
+        (
+            "Bb",
+            vec!["Bb", "Bbaug/E", "Em7-5", "A7", "Dm"],
+            "#IVm7-5(9)",
+        ),
+    ] {
+        let (_, global, _) = shown(key, &symbols, 1);
+        assert_eq!(global, degree, "{symbols:?} in {key}");
+    }
+}
