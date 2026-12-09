@@ -304,6 +304,16 @@ Blackadder（`Daug/C`のような、bassの上に全音・増4度・短7度を�
 `Eaug/Bb [bVII7(9,#11)|WT]`と表示します。最後の`Daug/Ab`はG7へ解決する
 `subV/V`です。完全4度ずつ上がる`Baug/A → Eaug/D → Aaug/G → C`は、
 次のBlackadderのbassへのdominantの連鎖として`V/II`、`V/V`、`V/I`と読みます。
+次のBlackadderのbassへ半音下行するBlackadderは、そのdominantへのsubVです。
+C majorの`Bbaug/Ab → Aaug/G → C`は`Daug/Ab [bVI7(9,#11)|subV/V]`、
+`C#aug/G [V7(9,#11)|V/I]`と表示します。
+
+Blackadder以外のaugも、bassと合わせた音からコード名を読みます。bassの
+短3度上のaugはbassのmM7で、A上の`Am → Caug/A → Am7 → Am6`は
+`Caug/A [ImM7]`です。bassの半音上のaugは、bassを7度に持つaugM7で、
+`Caug/B [IaugM7/VII]`と表示します。どちらも三和音だけのaugに限り、
+`Caug7/D`や`Caug(addb9)/D`は書かれた音のとおりに読みます。`aug7`の7は
+短7度で、`Dm7 → Gaug7 → C`の`Gaug7`は`[Vaug7|D]`です。
 
 ## StrictV1と旧バージョン互換
 
