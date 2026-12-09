@@ -8,7 +8,7 @@ version = "0.1.0"
 
 [[package]]
 name = "chord-romanizer-py"
-version = "0.1.22"
+version = "0.1.23"
 dependencies = [
  "chord-romanizer",
  "pyo3",
